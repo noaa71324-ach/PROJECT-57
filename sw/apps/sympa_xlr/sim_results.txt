@@ -1,0 +1,119 @@
+Compiling Application sympa_xlr
+/data/project/tsmc65/users/achrakn/ws/my_k5_proj/sim
+User Name is achrakn , hashed to unique port number 25942
+
+PY: starting up on localhost port 25942
+PY: waiting for a simulation session connection
+PY connection from ('127.0.0.1', 46432)
+PY: received Hello from System-Verilog!
+
+PY: sending data back to the client
+k5_server.py: Detected system clock speed 100 MHz
+Currently Baudrate can be updated only in FPGA , keeping simulation default baudrate 20000000
+PY: Changing UART baudrate  to 20000000
+PY: Changing UART interface clk_div_cntr to 4 (decimal)
+Configuring TB Uart clk_div_cntr to 4
+Server in app_mode, launching sympa_xlr
+Loading app sympa_xlr for thread 0
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/sympa_xlr/build/instr_loadmem.txt
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/sympa_xlr/build/data_loadmem.txt
+Enabled thread 0
+DONE launch_app sympa_xlr, launch_type = spmt for thread 0
+
+SYMPA-Lite Fashion-MNIST MLP 784-64-10
+
+Accelerator Disabled
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_weights_in.txt of type r , file Index is 0
+Loading sympa_weights_in.txt: 54528 bytes to xmem address 0x40000000
+Loaded 54528 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_weights_in.txt, file Index is 0
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_images_in.txt of type r , file Index is 0
+Loading sympa_images_in.txt: 4000 bytes to xmem address 0x4000d800
+Loaded 4000 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_images_in.txt, file Index is 0
+Image 0: class 9
+Image 1: class 2
+Image 2: class 1
+Image 3: class 1
+Image 4: class 6
+
+ *** 5 images: 2070456 K5 effective cycles, 414091 per image ***
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_test_out.txt of type w , file Index is 0
+Dumped 320 bytes to sympa_test_out.txt
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_test_out.txt, file Index is 0
+
+Now check the logits against expected.txt: python3 $MY_K5_PROJ/sw/apps/sympa_xlr/check_sympa.py
+
+ pyshell: Quitting Application upon sim_finish()/bm_quit_app() message received over UART
+Thread 0 DONE quit_app detected
+No active thread
+Server is Quitting
+ok    image 0: class 9 (label 9), 10 logits equal Python
+ok    image 1: class 2 (label 2), 10 logits equal Python
+ok    image 2: class 1 (label 1), 10 logits equal Python
+ok    image 3: class 1 (label 1), 10 logits equal Python
+ok    image 4: class 6 (label 6), 10 logits equal Python
+check_sympa.py: PASS - 5 of 5 images bit-exact with Python
+Compiling Application sympa_xlr
+/data/project/tsmc65/users/achrakn/ws/my_k5_proj/sim
+User Name is achrakn , hashed to unique port number 25942
+
+PY: starting up on localhost port 25942
+PY: waiting for a simulation session connection
+PY connection from ('127.0.0.1', 47328)
+PY: received Hello from System-Verilog!
+
+PY: sending data back to the client
+k5_server.py: Detected system clock speed 100 MHz
+Currently Baudrate can be updated only in FPGA , keeping simulation default baudrate 20000000
+PY: Changing UART baudrate  to 20000000
+PY: Changing UART interface clk_div_cntr to 4 (decimal)
+Configuring TB Uart clk_div_cntr to 4
+Server in app_mode, launching sympa_xlr
+Loading app sympa_xlr for thread 0
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/sympa_xlr/build/instr_loadmem.txt
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/sympa_xlr/build/data_loadmem.txt
+Enabled thread 0
+DONE launch_app sympa_xlr, launch_type = spmt for thread 0
+
+SYMPA-Lite Fashion-MNIST MLP 784-64-10
+
+Accelerator Enabled
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_weights_in.txt of type r , file Index is 0
+Loading sympa_weights_in.txt: 54528 bytes to xmem address 0x40000000
+Loaded 54528 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_weights_in.txt, file Index is 0
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_images_in.txt of type r , file Index is 0
+Loading sympa_images_in.txt: 4000 bytes to xmem address 0x4000d800
+Loaded 4000 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_images_in.txt, file Index is 0
+
+ *** Weight load: 4379 K5 cycles ***
+Image 0: class 9
+Image 1: class 2
+Image 2: class 1
+Image 3: class 1
+Image 4: class 6
+Last image: 918 sympa_core cycles
+
+ *** 5 images: 5243 K5 effective cycles, 1048 per image ***
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_test_out.txt of type w , file Index is 0
+Dumped 320 bytes to sympa_test_out.txt
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/sympa_test_out.txt, file Index is 0
+
+Now check the logits against expected.txt: python3 $MY_K5_PROJ/sw/apps/sympa_xlr/check_sympa.py
+
+ pyshell: Quitting Application upon sim_finish()/bm_quit_app() message received over UART
+Thread 0 DONE quit_app detected
+No active thread
+Server is Quitting
+ok    image 0: class 9 (label 9), 10 logits equal Python
+ok    image 1: class 2 (label 2), 10 logits equal Python
+ok    image 2: class 1 (label 1), 10 logits equal Python
+ok    image 3: class 1 (label 1), 10 logits equal Python
+ok    image 4: class 6 (label 6), 10 logits equal Python
+check_sympa.py: PASS - 5 of 5 images bit-exact with Python
