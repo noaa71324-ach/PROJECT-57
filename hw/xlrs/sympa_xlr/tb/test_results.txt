@@ -1,5 +1,5 @@
 SYMPA-Lite testbench results
-Date:      2026-12-10 20:46
+Date:      2026-12-10 21:01
 Simulator: TOOL:	xrun(64)	23.09-s013
 
 ==== tb_npe: PASS ====
@@ -289,4 +289,14 @@ ok    image  99: class 2 (label 2), 10 logits equal Python, 870 cycles
 ok    summary: 100 of 100 images bit-exact with Python; hardware class = true label for 88 of 100
 PASS: sympa_core on 100 Fashion-MNIST images - all bit-exact
 
-SUMMARY: 11 of 11 testbenches passed
+==== tb_sympa_xlr: PASS ====
+ok    weight load: DONE after 2344 polls
+ok    DONE cleared after it was read
+ok    image 0: RESULT = 9 (label 9), 10 logits in XMEM equal Python, CYCLES = 993 (870 + XMEM read waits)
+ok    image 1: RESULT = 2 (label 2), 10 logits in XMEM equal Python, CYCLES = 993 (870 + XMEM read waits)
+ok    image 2: RESULT = 1 (label 1), 10 logits in XMEM equal Python, CYCLES = 993 (870 + XMEM read waits)
+ok    image 3: RESULT = 1 (label 1), 10 logits in XMEM equal Python, CYCLES = 993 (870 + XMEM read waits)
+ok    image 4: RESULT = 6 (label 6), 10 logits in XMEM equal Python, CYCLES = 993 (870 + XMEM read waits)
+PASS: sympa_xlr - weights loaded and 5 images bit-exact through XMEM and registers
+
+SUMMARY: 12 of 12 testbenches passed

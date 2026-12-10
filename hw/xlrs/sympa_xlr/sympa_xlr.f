@@ -1,0 +1,9 @@
+$MY_K5_XLRS/sympa_xlr/sympa_pkg.sv
+$MY_K5_XLRS/sympa_xlr/npe.sv
+$MY_K5_XLRS/sympa_xlr/weight_mem.sv
+$MY_K5_XLRS/sympa_xlr/requantize.sv
+$MY_K5_XLRS/sympa_xlr/sigmoid_core.sv
+$MY_K5_XLRS/sympa_xlr/afb.sv
+$MY_K5_XLRS/sympa_xlr/argmax.sv
+$MY_K5_XLRS/sympa_xlr/sympa_core.sv
+$MY_K5_XLRS/sympa_xlr/sympa_xlr.sv
