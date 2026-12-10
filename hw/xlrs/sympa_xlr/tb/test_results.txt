@@ -1,0 +1,63 @@
+SYMPA-Lite testbench results
+Date:      2026-12-10 19:19
+Simulator: TOOL:	xrun(64)	23.09-s013
+
+==== tb_npe: PASS ====
+ok    reset acc        = 0
+ok    reset sr         = 0
+ok    T1 bias          = 10
+ok    T1 mac 1         = 16
+ok    T1 mac 2         = -112
+ok    T1 mac 3         = -112
+ok    T1 mac 4         = 16144
+ok    T1 nop           = 16144
+ok    T2 load_sr       = 16144
+ok    T2 shift         = -12345
+ok    T2 acc kept      = 16144
+ok    T3 bias          = -300
+ok    T3 mac           = -16684
+ok    T4 bias          = -32768
+ok    T4 784 MACs      = -12877824
+ok    T5 bias          = 32767
+ok    T5 784 MACs      = 12777471
+PASS: npe - all checks passed
+
+==== tb_weight_mem: PASS ====
+ok    T1 row 5                 = ab01fe  (lane0=fe lane1=01 lane2=ab)
+ok    T2 after 1 clock (old)   = ab01fe  (lane0=fe lane1=01 lane2=ab)
+ok    T2 after 2 clocks (new)  = 007f80  (lane0=80 lane1=7f lane2=00)
+ok    T3 row 0                 = 332211  (lane0=11 lane1=22 lane2=33)
+ok    T3 row 7                 = c0ffee  (lane0=ee lane1=ff lane2=c0)
+ok    T3 row 5                 = ab01fe  (lane0=fe lane1=01 lane2=ab)
+ok    T3 row 1                 = 007f80  (lane0=80 lane1=7f lane2=00)
+ok    T4 row 1 rewritten       = 123456  (lane0=56 lane1=34 lane2=12)
+ok    T5 row 0 unchanged       = 332211  (lane0=11 lane1=22 lane2=33)
+PASS: weight_mem - all checks passed
+
+==== tb_linear_layer: PASS ====
+ok    reset                      neuron 0 = 0
+ok    reset                      neuron 1 = 0
+ok    reset                      neuron 2 = 0
+ok    T1 x=[1,2,128,10]          neuron 0 = 434
+ok    T1 x=[1,2,128,10]          neuron 1 = 16151
+ok    T1 x=[1,2,128,10]          neuron 2 = 704
+ok    T1 cycles to done        = 9
+ok    T2 same, with gaps         neuron 0 = 434
+ok    T2 same, with gaps         neuron 1 = 16151
+ok    T2 same, with gaps         neuron 2 = 704
+ok    T3 x=[0,0,0,0]             neuron 0 = 5
+ok    T3 x=[0,0,0,0]             neuron 1 = -100
+ok    T3 x=[0,0,0,0]             neuron 2 = 1000
+ok    T4 x=[128,128,128,128]     neuron 0 = 1285
+ok    T4 x=[128,128,128,128]     neuron 1 = 15772
+ok    T4 x=[128,128,128,128]     neuron 2 = -14744
+PASS: linear_layer - all checks passed
+
+==== tb_linear_layer_full: PASS ====
+ok    T1 set A, x=1                neuron0=-28288 neuron1=-27404 neuron32=0 neuron63=27404  (0 of 64 wrong)
+ok    T1 cycles to done = 789
+ok    T2 set A, x=128              neuron0=-3214464 neuron1=-3114012 neuron32=0 neuron63=3114012  (0 of 64 wrong)
+ok    T3 set B, x=k mod 128        neuron0=-3190 neuron1=-3070 neuron32=138 neuron63=3346  (0 of 64 wrong)
+PASS: linear_layer full size (784 x 64) - all checks passed
+
+SUMMARY: 4 of 4 testbenches passed
