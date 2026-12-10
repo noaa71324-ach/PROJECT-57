@@ -2,12 +2,11 @@
 // Every expected value below is computed by hand (see the comment on each line).
 `timescale 1ns/1ps
 
-import sympa_pkg::*;
+import sympa_pkg::*;   // OP_* codes
 
 module tb_npe;
 
   localparam int ACC_W = 25;
-
 
   logic                    clk   = 0;
   logic                    rst_n = 0;
@@ -89,6 +88,12 @@ module tb_npe;
     check("T5 bias", acc, 32767);
     repeat (784) step(OP_MAC, 8'd128, 8'd127);
     check("T5 784 MACs", acc, 12777471);    // 32767 + 784*16256
+
+    // Test 6: MAC_SHIFT does both in one cycle (used by layer 2)
+    sr_in = 777;
+    step(OP_MAC_SHIFT, 8'd1, 8'd2);
+    check("T6 mac_shift acc", acc, 12777473);   // 12777471 + 1*2
+    check("T6 mac_shift sr", sr, 777);          // took sr_in
 
     if (errors == 0) $display("\nPASS: npe - all checks passed\n");
     else             $display("\nFAIL: npe - %0d check(s) failed\n", errors);

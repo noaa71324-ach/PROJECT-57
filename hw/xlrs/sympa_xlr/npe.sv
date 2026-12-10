@@ -1,6 +1,7 @@
 // npe.sv - one Neural Processing Element (spec section 6.2)
 // One neuron of layer 1: loads a bias, then adds x*w once per cycle.
 // x is the broadcast input (unsigned 0..128, Q1.7), w is this NPE's weight byte (signed).
+// The operation codes (OP_*) come from sympa_pkg.sv.
 
 import sympa_pkg::*;
 
@@ -16,7 +17,6 @@ module npe #(
   output logic signed [ACC_W-1:0] acc,        // running sum of this neuron
   output logic signed [ACC_W-1:0] sr          // shift register (result of the layer)
 );
-
 
   logic [7:0]         bias_hi;                // bias high byte, held between BIAS_HI and BIAS_LO
   logic signed [16:0] prod;                   // x*w, fits in 17 bits: -16,384 .. 16,256
@@ -37,6 +37,10 @@ module npe #(
         OP_MAC:     acc     <= acc + ACC_W'(prod);              // 17-bit product, sign-extended
         OP_LOAD_SR: sr      <= acc;
         OP_SHIFT:   sr      <= sr_in;
+        OP_MAC_SHIFT: begin                                     // layer 2: both in one cycle
+                      acc   <= acc + ACC_W'(prod);
+                      sr    <= sr_in;
+                    end
         default:    ;                                           // OP_NOP: hold
       endcase
     end

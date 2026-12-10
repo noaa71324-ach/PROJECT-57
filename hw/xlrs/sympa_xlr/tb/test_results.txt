@@ -1,5 +1,5 @@
 SYMPA-Lite testbench results
-Date:      2026-12-10 20:21
+Date:      2026-12-10 20:34
 Simulator: TOOL:	xrun(64)	23.09-s013
 
 ==== tb_npe: PASS ====
@@ -20,6 +20,8 @@ ok    T4 bias          = -32768
 ok    T4 784 MACs      = -12877824
 ok    T5 bias          = 32767
 ok    T5 784 MACs      = 12777471
+ok    T6 mac_shift acc = 12777473
+ok    T6 mac_shift sr  = 777
 PASS: npe - all checks passed
 
 ==== tb_weight_mem: PASS ====
@@ -142,4 +144,45 @@ ok    idle: out_valid low
 ok    out_valid pulsed exactly once per set (9 sets)
 PASS: argmax - all checks passed
 
-SUMMARY: 8 of 8 testbenches passed
+==== tb_sympa_core: PASS ====
+ok    reset: busy and done low
+ok    A x=[128,0,0,0]        logit 0 = 261
+ok    A x=[128,0,0,0]        logit 1 = 154
+ok    A x=[128,0,0,0]        logit 2 = 180
+ok    A x=[128,0,0,0]        class = 0, argmax_valid with done
+ok    A x=[128,0,0,0]        cycles = 27
+ok    B x=[0,128,64,0]       logit 0 = 195
+ok    B x=[0,128,64,0]       logit 1 = 247
+ok    B x=[0,128,64,0]       logit 2 = 200
+ok    B x=[0,128,64,0]       class = 1, argmax_valid with done
+ok    B x=[0,128,64,0]       cycles = 27
+ok    C x=[0,0,0,128]        logit 0 = 203
+ok    C x=[0,0,0,128]        logit 1 = 154
+ok    C x=[0,0,0,128]        logit 2 = 267
+ok    C x=[0,0,0,128]        class = 2, argmax_valid with done
+ok    C x=[0,0,0,128]        cycles = 27
+ok    D x=[0,0,0,0]          logit 0 = 216
+ok    D x=[0,0,0,0]          logit 1 = 202
+ok    D x=[0,0,0,0]          logit 2 = 84
+ok    D x=[0,0,0,0]          class = 0, argmax_valid with done
+ok    D x=[0,0,0,0]          cycles = 27
+ok    E = B with gaps        logit 0 = 195
+ok    E = B with gaps        logit 1 = 247
+ok    E = B with gaps        logit 2 = 200
+ok    E = B with gaps        class = 1, argmax_valid with done
+ok    E = B with gaps        cycles = 30
+PASS: sympa_core REF_TINY 4-8-3 - all checks passed
+
+==== tb_sympa_core_full: PASS ====
+ok    T1 x = k mod 128     all 10 logits equal: 433 438 449 454 349 357 361 368 372 380
+ok    T1 x = k mod 128     class = 3
+ok    T1 x = k mod 128     cycles = 870
+ok    T2 x = 0             all 10 logits equal: 427 435 442 449 345 351 357 363 369 375
+ok    T2 x = 0             class = 3
+ok    T2 x = 0             cycles = 870
+ok    T3 x = 128           all 10 logits equal: 438 445 452 460 354 360 366 372 378 384
+ok    T3 x = 128           class = 3
+ok    T3 x = 128           cycles = 870
+PASS: sympa_core full size (784-64-10) - all checks passed
+
+SUMMARY: 10 of 10 testbenches passed
