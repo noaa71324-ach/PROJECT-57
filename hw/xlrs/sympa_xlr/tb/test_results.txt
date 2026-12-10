@@ -1,5 +1,5 @@
 SYMPA-Lite testbench results
-Date:      2026-12-10 19:19
+Date:      2026-12-10 19:34
 Simulator: TOOL:	xrun(64)	23.09-s013
 
 ==== tb_npe: PASS ====
@@ -41,23 +41,38 @@ ok    reset                      neuron 2 = 0
 ok    T1 x=[1,2,128,10]          neuron 0 = 434
 ok    T1 x=[1,2,128,10]          neuron 1 = 16151
 ok    T1 x=[1,2,128,10]          neuron 2 = 704
-ok    T1 cycles to done        = 9
+ok    T1 SR stream               out #0 = 434
+ok    T1 SR stream               out #1 = 16151
+ok    T1 SR stream               out #2 = 704
+ok    T1 cycles to done        = 13
 ok    T2 same, with gaps         neuron 0 = 434
 ok    T2 same, with gaps         neuron 1 = 16151
 ok    T2 same, with gaps         neuron 2 = 704
+ok    T2 SR stream               out #0 = 434
+ok    T2 SR stream               out #1 = 16151
+ok    T2 SR stream               out #2 = 704
 ok    T3 x=[0,0,0,0]             neuron 0 = 5
 ok    T3 x=[0,0,0,0]             neuron 1 = -100
 ok    T3 x=[0,0,0,0]             neuron 2 = 1000
+ok    T3 SR stream               out #0 = 5
+ok    T3 SR stream               out #1 = -100
+ok    T3 SR stream               out #2 = 1000
 ok    T4 x=[128,128,128,128]     neuron 0 = 1285
 ok    T4 x=[128,128,128,128]     neuron 1 = 15772
 ok    T4 x=[128,128,128,128]     neuron 2 = -14744
+ok    T4 SR stream               out #0 = 1285
+ok    T4 SR stream               out #1 = 15772
+ok    T4 SR stream               out #2 = -14744
 PASS: linear_layer - all checks passed
 
 ==== tb_linear_layer_full: PASS ====
 ok    T1 set A, x=1                neuron0=-28288 neuron1=-27404 neuron32=0 neuron63=27404  (0 of 64 wrong)
-ok    T1 cycles to done = 789
+ok    T1 SR stream                 out#0=-28288 out#1=-27404 out#32=0 out#63=27404  (0 of 64 wrong)
+ok    T1 cycles to done = 854
 ok    T2 set A, x=128              neuron0=-3214464 neuron1=-3114012 neuron32=0 neuron63=3114012  (0 of 64 wrong)
+ok    T2 SR stream                 out#0=-3214464 out#1=-3114012 out#32=0 out#63=3114012  (0 of 64 wrong)
 ok    T3 set B, x=k mod 128        neuron0=-3190 neuron1=-3070 neuron32=138 neuron63=3346  (0 of 64 wrong)
+ok    T3 SR stream                 out#0=-3190 out#1=-3070 out#32=138 out#63=3346  (0 of 64 wrong)
 PASS: linear_layer full size (784 x 64) - all checks passed
 
 SUMMARY: 4 of 4 testbenches passed

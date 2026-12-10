@@ -1,5 +1,6 @@
 // tb_linear_layer.sv - short deterministic self-checking test for linear_layer.sv
 // Tiny layer: 4 inputs x 3 neurons. All weights, biases and expected sums are hand-made.
+// Checks the accumulators (acc) and the SR chain output stream (out_valid / out_data).
 `timescale 1ns/1ps
 
 module tb_linear_layer;
@@ -20,6 +21,8 @@ module tb_linear_layer;
   logic                        in_valid = 0;
   logic                        in_ready;
   logic [7:0]                  in_data  = 0;
+  logic                        out_valid;
+  logic signed [ACC_W-1:0]     out_data;
   logic [N_NPE-1:0][ACC_W-1:0] acc;
 
   int errors = 0;
@@ -28,6 +31,10 @@ module tb_linear_layer;
   linear_layer #(.N_IN(N_IN), .N_NPE(N_NPE), .DEPTH(DEPTH), .ACC_W(ACC_W)) dut (.*);
 
   always #10 clk = ~clk;   // 50 MHz
+
+  // Record the SR chain output: every cycle with out_valid high adds one value
+  int got [$];                                // the values in the order they came out
+  always @(posedge clk) if (out_valid) got.push_back($signed(out_data));
 
   // ---------------------------------------------------------------------------
   // The hand-made layer
@@ -55,6 +62,7 @@ module tb_linear_layer;
   // Run one inference. with_gaps = 1 puts an idle cycle before every input.
   // cycles = clock edges from the start pulse until done is high.
   task automatic run_layer(input logic [7:0] xs [N_IN], input bit with_gaps, output int cycles);
+    got.delete();                             // forget the output of the last run
     start = 1;
     @(posedge clk); #1;
     start  = 0;
@@ -86,6 +94,24 @@ module tb_linear_layer;
     end
   endtask
 
+  // Compare the SR chain output with the same sums: exactly 3 values, neuron 0 first
+  task automatic check_stream(input string name, input int e0, input int e1, input int e2);
+    int expected [3];
+    expected = '{e0, e1, e2};
+    if (got.size() != N_NPE) begin
+      $display("FAIL  %-26s got %0d output values, expected %0d", name, got.size(), N_NPE);
+      errors++;
+      return;
+    end
+    for (int j = 0; j < N_NPE; j++) begin
+      if (got[j] != expected[j]) begin
+        $display("FAIL  %-26s out #%0d: got %0d, expected %0d", name, j, got[j], expected[j]);
+        errors++;
+      end
+      else $display("ok    %-26s out #%0d = %0d", name, j, got[j]);
+    end
+  endtask
+
   initial begin
     repeat (2) @(posedge clk); #1;
     rst_n = 1;
@@ -98,17 +124,20 @@ module tb_linear_layer;
     //   neuron2 = 1000 + 1*10 + 2*-128 + 128*0   + 10*-5   =   704
     run_layer('{8'd1, 8'd2, 8'd128, 8'd10}, 1'b0, cycles);
     check_acc("T1 x=[1,2,128,10]", 434, 16151, 704);
-    // 1 (start) + 2 (bias rows) + 4 (inputs) + 2 (drain) = 9 clock edges
-    if (cycles !== 9) begin $display("FAIL  T1 cycles: got %0d, expected 9", cycles); errors++; end
+    check_stream("T1 SR stream", 434, 16151, 704);
+    // 1 (start) + 2 (bias rows) + 4 (inputs) + 2 (drain) + 1 (load SR) + 3 (shift) = 13 clock edges
+    if (cycles !== 13) begin $display("FAIL  T1 cycles: got %0d, expected 13", cycles); errors++; end
     else $display("ok    T1 cycles to done        = %0d", cycles);
 
     // Test 2: the same inputs with an idle cycle before each one -> the same sums
     run_layer('{8'd1, 8'd2, 8'd128, 8'd10}, 1'b1, cycles);
     check_acc("T2 same, with gaps", 434, 16151, 704);
+    check_stream("T2 SR stream", 434, 16151, 704);
 
     // Test 3: all inputs 0 -> only the biases remain (also proves the old sums were cleared)
     run_layer('{8'd0, 8'd0, 8'd0, 8'd0}, 1'b0, cycles);
     check_acc("T3 x=[0,0,0,0]", 5, -100, 1000);
+    check_stream("T3 SR stream", 5, -100, 1000);
 
     // Test 4: all inputs 128 (= 1.0)
     //   neuron0 =    5 + 128*(1+2+3+4)       =   1285
@@ -116,6 +145,7 @@ module tb_linear_layer;
     //   neuron2 = 1000 + 128*(10-128+0-5)    = -14744
     run_layer('{8'd128, 8'd128, 8'd128, 8'd128}, 1'b0, cycles);
     check_acc("T4 x=[128,128,128,128]", 1285, 15772, -14744);
+    check_stream("T4 SR stream", 1285, 15772, -14744);
 
     if (errors == 0) $display("\nPASS: linear_layer - all checks passed\n");
     else             $display("\nFAIL: linear_layer - %0d check(s) failed\n", errors);

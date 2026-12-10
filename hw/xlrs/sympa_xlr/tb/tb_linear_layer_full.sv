@@ -1,6 +1,7 @@
 // tb_linear_layer_full.sv - linear_layer at its real size: 784 inputs x 64 neurons
 // Deterministic: weights, biases and inputs follow simple rules, so every expected sum
 // is a short formula (written next to each test, with sample values).
+// Checks the accumulators (acc) and the SR chain output stream (out_valid / out_data).
 `timescale 1ns/1ps
 
 module tb_linear_layer_full;
@@ -21,6 +22,8 @@ module tb_linear_layer_full;
   logic                        in_valid = 0;
   logic                        in_ready;
   logic [7:0]                  in_data  = 0;
+  logic                        out_valid;
+  logic signed [ACC_W-1:0]     out_data;
   logic [N_NPE-1:0][ACC_W-1:0] acc;
 
   logic [7:0] xs [N_IN];                      // the inputs of the current test
@@ -30,6 +33,10 @@ module tb_linear_layer_full;
   linear_layer #(.N_IN(N_IN), .N_NPE(N_NPE), .DEPTH(DEPTH), .ACC_W(ACC_W)) dut (.*);
 
   always #10 clk = ~clk;   // 50 MHz
+
+  // Record the SR chain output: every cycle with out_valid high adds one value
+  int got [$];                                // the values in the order they came out
+  always @(posedge clk) if (out_valid) got.push_back($signed(out_data));
 
   // ---------------------------------------------------------------------------
   // Rules for the weights and biases
@@ -72,6 +79,7 @@ module tb_linear_layer_full;
 
   // Run one inference on xs[]; cycles = clock edges from start until done
   task automatic run_layer(output int cycles);
+    got.delete();                             // forget the output of the last run
     start = 1;
     @(posedge clk); #1;
     start  = 0;
@@ -101,6 +109,25 @@ module tb_linear_layer_full;
     errors += bad;
   endtask
 
+  // Check the SR chain output: exactly 64 values, in neuron order 0, 1, ..., 63
+  task automatic check_stream(input string name, input int expected [N_NPE]);
+    int bad = 0;
+    if (got.size() != N_NPE) begin
+      $display("FAIL  %-28s got %0d output values, expected %0d", name, got.size(), N_NPE);
+      errors++;
+      return;
+    end
+    for (int j = 0; j < N_NPE; j++) begin
+      if (got[j] != expected[j]) begin
+        if (bad < 5) $display("FAIL  %s out #%0d: got %0d, expected %0d", name, j, got[j], expected[j]);
+        bad++;
+      end
+    end
+    $display("%s  %-28s out#0=%0d out#1=%0d out#32=%0d out#63=%0d  (%0d of 64 wrong)",
+             (bad == 0) ? "ok  " : "FAIL", name, got[0], got[1], got[32], got[63], bad);
+    errors += bad;
+  endtask
+
   int expected [N_NPE];
 
   initial begin
@@ -116,8 +143,9 @@ module tb_linear_layer_full;
     run_layer(cycles);
     foreach (expected[j]) expected[j] = bias(j) + 784*1*(j - 32);
     check_all("T1 set A, x=1", expected);
-    // 1 (start) + 2 (bias rows) + 784 (inputs) + 2 (drain) = 789 clock edges
-    if (cycles !== 789) begin $display("FAIL  T1 cycles: got %0d, expected 789", cycles); errors++; end
+    check_stream("T1 SR stream", expected);
+    // 1 (start) + 2 (bias rows) + 784 (inputs) + 2 (drain) + 1 (load SR) + 64 (shift) = 854 clock edges
+    if (cycles !== 854) begin $display("FAIL  T1 cycles: got %0d, expected 854", cycles); errors++; end
     else $display("ok    T1 cycles to done = %0d", cycles);
 
     // Test 2: all inputs 128 (= 1.0)  ->  acc_j = bias_j + 784*128*(j-32)
@@ -126,6 +154,7 @@ module tb_linear_layer_full;
     run_layer(cycles);
     foreach (expected[j]) expected[j] = bias(j) + 784*128*(j - 32);
     check_all("T2 set A, x=128", expected);
+    check_stream("T2 SR stream", expected);
 
     // ---- Weight set B ----
     load_weights(1'b1);
@@ -137,6 +166,7 @@ module tb_linear_layer_full;
     run_layer(cycles);
     foreach (expected[j]) expected[j] = bias(j) + 2*((10*j + 5) % 128);
     check_all("T3 set B, x=k mod 128", expected);
+    check_stream("T3 SR stream", expected);
 
     if (errors == 0) $display("\nPASS: linear_layer full size (784 x 64) - all checks passed\n");
     else             $display("\nFAIL: linear_layer full size - %0d check(s) failed\n", errors);
