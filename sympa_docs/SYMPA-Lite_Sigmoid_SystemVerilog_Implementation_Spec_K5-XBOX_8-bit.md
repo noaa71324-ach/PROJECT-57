@@ -1,6 +1,6 @@
 # SYMPA-Lite Sigmoid: SystemVerilog Implementation Spec (K5-XBOX, 8-bit)
 
-Nov 22, 2026 · @sigal · Draft v0.6
+Nov 22, 2026 · @sigal · Draft v0.8
 
 ## 1. Purpose and scope
 
@@ -106,46 +106,48 @@ Only sympa\_xlr changes if the platform interface turns out different from secti
 
 ```text
 hw/xlrs/sympa_xlr/        status
-  sympa_pkg.sv            npe opcodes OP_NOP ... OP_SHIFT                     built
-  sympa_cfg_pkg.sv        section 3 parameters                                later
-  sympa_xlr.sv            K5-XBOX wrapper (section 8)                         later
-  sympa_xlr.f             file list for simulation and qsyn_xlr               later
-    sympa_core.sv
-      sympa_ctrl.sv       FSM, op sequencer, input mux, cycle counter
-      npe_array.sv        broadcast register, weight_mem, N_NPE x npe, SR chain
+  sympa_pkg.sv            npe opcodes OP_NOP ... OP_MAC_SHIFT                 built
+  sympa_xlr.sv            K5-XBOX wrapper (section 8)                         built
+  sympa_xlr.f             file list for simulation and qsyn_xlr               built
+    sympa_core.sv         FSM, weight_mem, N_NPE x npe, SR chain, afb, argmax built
         weight_mem.sv     dual-port RAM, N_NPE*8 wide, written through wr_*  built
         npe.sv            one neuron: bias, MAC, SR register                  built
-      afb.sv              requantize + sigmoid_core, or RAW pass-through
-        requantize.sv
-        sigmoid_core.sv   datapath of sigmoid_57, unchanged
-      sync_fifo.sv        output FIFO
-      argmax.sv
-  linear_layer.sv         step-1 test block: weight_mem + 64 npe + layer 1    built
+      afb.sv              requantize + sigmoid_core + output register         built
+        requantize.sv     acc -> Q3.4 sign-magnitude: round, saturate         built
+        sigmoid_core.sv   datapath of sigmoid_57, unchanged                   built
+      argmax.sv           index of the largest logit, lowest on ties          built
+  linear_layer.sv         step-1 test block: weight_mem, 64 npe, SR chain     built
+  qsyn_results.txt        LE, memory, multipliers, Fmax from qsyn_xlr
   tb/                     one deterministic testbench per module (section 10)
+sw/apps/sympa_xlr/
+  sympa_xlr.c             C driver (XON) and bit-exact C reference model (XOFF)
+  gen_sympa_data.py       weights.hex, test_images.hex -> XMEM hex files
+  check_sympa.py          logits in XMEM vs expected.txt
 sympa_docs/               this spec, quant_vs_ideal.py, architecture figures
 ```
 
-`linear_layer.sv` is a stepping stone, not part of the final tree. It runs only layer 1 (section 7, steps 2 and 3) from a `start` pulse, so the datapath could be tested at full size before the SR chain and the AFB exist; its SR inputs are tied to 0. When `sympa_core` is built, its datapath moves into `npe_array` and its sequence into `sympa_ctrl`.
+`linear_layer.sv` is a stepping stone, not part of the final tree. It runs only layer 1 (section 7, steps 2 to 4) from a `start` pulse, then shifts the 64 sums out through the SR chain (out\_valid / out\_data, neuron 0 first), so the datapath could be tested at full size before the AFB existed. `sympa_core` repeats the same datapath and adds layer 2, in one file.
 
 ## 5. sympa\_core ports
 
-sympa\_core keeps the example's board-independent ports, so it can be written and simulated before the platform files arrive. All outputs are registered, and no combinational path runs from in\_valid to in\_ready or from out\_ready to out\_valid.
+sympa\_core keeps the example's board-independent ports, so it can be written and simulated before the platform files arrive. All outputs are registered, and no combinational path runs from in\_valid to in\_ready.
 
 | Port | Dir | Width | Meaning |
 | --- | --- | --- | --- |
 | clk, rst\_n | in | 1 | Platform clock; active-low reset |
-| wr\_valid | in | 1 | Write one full weight-bank row. Ignored while busy; an assertion flags it |
+| wr\_en | in | 1 | Write one full weight-memory row (load the weights before start) |
 | wr\_addr | in | AW | Row address |
 | wr\_data | in | N\_NPE·8 | Lane j is wr\_data\[8j+7:8j\] |
-| in\_valid, in\_ready | in, out | 1 | Input stream handshake. A byte accepted while idle starts an inference. Gaps are allowed |
+| start | in | 1 | One-cycle pulse: begin an inference (accepted in idle or done) |
+| in\_valid, in\_ready | in, out | 1 | Input stream handshake; in\_ready is high only while layer 1 takes its inputs. Gaps are allowed |
 | in\_data | in | 8 | Input byte x\_k (Q1.7), in order k = 0 … N\[0\]−1; exactly N\[0\] bytes per inference |
-| out\_valid, out\_ready | out, in | 1 | Output stream handshake from the output FIFO |
+| out\_valid | out | 1 | High for N\[L\] cycles, one logit per cycle |
 | out\_data | out | ACC\_W | Signed logit, unit order 0 … N\[L\]−1 |
-| out\_last | out | 1 | High with the last logit |
-| argmax\_valid | out | 1 | One-cycle pulse once the last logit is in the FIFO |
-| argmax\_idx | out | 8 | Index of the largest logit (lowest index on ties) |
-| busy | out | 1 | High from the first accepted input byte until the last logit is in the FIFO |
-| cycles | out | 32 | Cycles from the first accepted input byte to the last logit written; held until the next start |
+| argmax\_valid | out | 1 | One-cycle pulse in the cycle done rises |
+| argmax\_idx | out | 8 | Index of the largest logit (lowest index on ties), held until the next answer |
+| busy | out | 1 | High from start until done |
+| done | out | 1 | High when argmax\_idx holds the class, until the next start |
+| cycles | out | 32 | Clock edges from start to done; held until the next start |
 
 ## 6. Datapath blocks
 
@@ -172,34 +174,35 @@ The 852 used rows × 64 lanes take 54,528 bytes, about 58 M9K blocks (32% of the
 | MAC | acc ← acc + {1'b0, x} · w, on one 9×9 embedded multiplier |
 | LOAD\_SR | sr ← acc |
 | SHIFT | sr ← sr of NPE j + 1 (NPE N\_NPE − 1 shifts in 0) |
+| MAC\_SHIFT | MAC and SHIFT in the same cycle (layer 2: the chain shifts while the NPEs compute) |
 | NOP | Hold |
 
 **6.3 SR chain.** N\_NPE registers of ACC\_W bits, one per NPE, loaded together by LOAD\_SR. SHIFT moves every value one place toward NPE 0, and sr of NPE 0 drives the AFB, so units leave in order 0, 1, 2 … and match the weight-row order of the next layer.
 
-**6.4 afb.** One block for the whole network, as in Medus. In SIGMOID mode it computes requantize (add 2^(SHIFT−1), arithmetic shift right by SHIFT, saturate to ±127, convert to sign-magnitude), then sigmoid\_core, the combinational datapath of sigmoid\_57 unchanged, then a register. The 8-bit result y goes to the input mux as the next layer's x. In RAW mode it passes the logit to the output FIFO. Latency T\_AFB = 2 cycles (to be confirmed at timing closure).
+**6.4 afb.** One block for the whole network, as in Medus. It computes requantize (add 2^(SHIFT−1), arithmetic shift right by SHIFT, saturate to ±127, convert to sign-magnitude), then sigmoid\_core, the combinational datapath of sigmoid\_57 unchanged, then a register. The 8-bit result y goes to the input mux as the next layer's x. The output layer is RAW and bypasses the AFB: its logits go from the SR chain straight to the output FIFO and argmax. Latency T\_AFB = 1 cycle (the output register).
 
-**6.5 argmax.** Watches logits as they enter the FIFO and keeps the index of the largest, replacing it only on a strictly greater value, so ties keep the lowest index. It pulses argmax\_valid after logit N\[L\] − 1.
+**6.5 argmax.** Watches the logits as they leave the SR chain (one per accepted cycle, gaps allowed) and keeps the index of the largest, replacing it only on a strictly greater value, so ties keep the lowest index. One cycle after logit N\[L\] − 1 it pulses its valid output for one cycle with the 8-bit index, which it holds until the next answer, and it restarts by itself for the next set.
 
 **6.6 sync\_fifo.** Output FIFO, OUT\_FIFO\_DEPTH ≥ N\[L\] entries of ACC\_W bits, so the whole output layer fits even if the reader stalls.
 
 ## 7. Control sequence and cycle count
 
-One inference takes about 875 cycles, 17.5 µs at 50 MHz, when the input arrives at one byte per cycle. sympa\_ctrl issues this sequence, which follows Medus Algorithms 1 and 3 with all 64 hidden units computed in one pass.
+One inference takes 870 cycles (checked in tb\_sympa\_core\_full), 17.4 µs at 50 MHz, when the input arrives at one byte per cycle. sympa\_ctrl issues this sequence, which follows Medus Algorithms 1 and 3 with all 64 hidden units computed in one pass.
 
-1. **Idle.** Wait for the first accepted in\_data byte; raise busy and clear the cycle counter.
+1. **Idle.** Wait for the start pulse; raise busy and set the cycle counter to 1.
 2. **Layer 1 bias.** Read rows BASE\[1\] and BASE\[1\] + 1; issue BIAS\_HI then BIAS\_LO to all NPEs.
 3. **Layer 1 MAC.** For k = 0 … 783: accept x\_k from in\_data, read row BASE\[1\] + 2 + k, broadcast x\_k to all NPEs with MAC. An input gap inserts a bubble.
 4. **Load SR.** After the last MAC leaves the NPE pipeline, issue LOAD\_SR.
 5. **Layer 2 bias.** Rows BASE\[2\] and BASE\[2\] + 1, as in step 2.
 6. **Layer 2 MAC.** For k = 0 … 63: SHIFT the chain; the value leaving NPE 0 passes through the AFB (SIGMOID) and becomes x\_k; read row BASE\[2\] + 2 + k and broadcast x\_k with MAC. The input mux now selects the AFB instead of in\_data.
 7. **Load SR** for layer 2, as in step 4.
-8. **Output.** For j = 0 … 9: SHIFT; the value leaving NPE 0 passes through the AFB (RAW) into the FIFO and argmax. Raise out\_last with j = 9, pulse argmax\_valid, drop busy, and hold cycles.
+8. **Output.** For j = 0 … 9: SHIFT; the value leaving NPE 0 goes straight into the FIFO and argmax (RAW, no AFB). One cycle after the last logit argmax\_valid pulses and done rises; busy drops and cycles holds.
 
 ```latex
 C \approx (N_0 + 2) + (N_1 + 2) + N_2 + 2\,(T_{NPE} + T_{RAM} + T_{AFB}) \approx 786 + 66 + 10 + 12 \approx 875
 ```
 
-This is Medus Eq. 12 with 2 bias rows per layer. The wrapper first fetches the image into its input buffer (25 XMEM reads, latency to be measured in simulation), so the core itself never stalls.
+This is Medus Eq. 12 with 2 bias rows per layer. The wrapper streams the image from XMEM 32 bytes at a time, so the core waits during each of the 25 reads: 918 core cycles per image in launch\_k5\_sim (870 + 48).
 
 ## 8. K5-XBOX wrapper (sympa\_xlr)
 
@@ -241,7 +244,7 @@ Data written to memory must come straight from a register: the course timing not
 
 **Weights (decided with the supervisor).** The weights come from the C program through XMEM, never through the registers. Python writes the weight image (852 rows × 64 bytes = 54,528 bytes) as a hex file; the C program loads it into XMEM with bm\_start\_soc\_load\_hex\_file, as xmemcpy\_ref loads its data. All 64 KB of XMEM is ours (supervisor), so everything fits at once: 54,528 bytes of weights, 784 input bytes and 40 bytes of logits take 55,352 bytes. The default is one load of all 852 rows followed by START = 1; W\_ROW0 and W\_NROWS stay so the weights can also be loaded in parts. Each row takes two 32-byte reads. The weights then stay in the M9K bank until power-off.
 
-**Inference.** On START = 2 the wrapper reads the 784 input bytes (25 reads) into a 784-byte input buffer in one M9K block, then streams it into in\_data at one byte per cycle, so layer 1 never waits on memory. When argmax\_valid rises it writes the 10 logits to OUT\_ADDR (two writes), latches RESULT and CYCLES, and sets DONE.
+**Inference.** On START = 2 the wrapper starts sympa\_core, reads the 784 input bytes 32 at a time (25 reads, the last one 16 bytes) and streams each line into in\_data at one byte per cycle; layer 1 waits while a read is in flight. When the core is done it latches RESULT and CYCLES, writes the 10 logits as int32 to OUT\_ADDR (two writes, 32 + 8 bytes, straight from registers) and sets DONE. Software reading DONE = 1 clears it, so the next command starts with DONE = 0. The command is taken one cycle after the START write pulse, when host\_regs already holds the new value.
 
 ## 9. Software driver and performance measurement
 
@@ -255,9 +258,13 @@ The speedup is the C reference model's time on the platform CPU divided by the a
 2. Write IMG\_ADDR and OUT\_ADDR, then write START = 2.
 3. Poll DONE, then read RESULT and CYCLES; the 10 logits are at OUT\_ADDR.
 
-**C reference model.** The same integer network in C, using `mlp_weights.h` exported from the frozen Python weights (export still to be written): 50,816 MACs per image, the requantize shift, and the sigmoid\_57 arithmetic, as in `software_sigmoid_model()`. It must return the same class as the accelerator for every test image.
+**C reference model.** `sympa_nox()` in `sympa_xlr.c`: the same integer network in C, reading the same weight rows from XMEM that the accelerator loads: 50,816 MACs per image, the requantize shift (acc + 256) >> 9, and the sigmoid\_57 arithmetic. It must return the same class and logits as the accelerator for every test image.
 
 **Measurement.** Use the platform cycle counter as xmemcpy\_ref.c does: ENABLE\_CYCLE\_COUNT, RESET\_CYCLE\_COUNT, then GET\_CYCLE\_COUNT\_START and GET\_CYCLE\_COUNT\_END around the call, reported as K5 effective cycles (a 32-bit counter read by get\_cycle\_count in k5\_utils\_lib.h). The software-only result is divided by 8, because the K5 core runs 8 threads and the reference uses one. The XON and XOFF macros, set by launch\_k5\_app -ccd1 XON, choose the path. Report the C model's cycles, the accelerator call's cycles (image fetch and logit write included), the core's CYCLES, and the speedup; report the one-time weight load separately.
+
+**First results (launch\_k5\_sim, 10 Dec 2026, 5 test images).** C reference (XOFF): 414,091 K5 effective cycles per image. Accelerator (XON): 1,048 K5 cycles per image, of which 918 are sympa\_core cycles (870 + 48 waiting for the 25 XMEM image reads). Speedup about 395x per image. One-time weight load: 4,379 K5 cycles (852 rows, 2 XMEM reads each). Both paths give classes 9, 2, 1, 1, 6, equal to the labels, and check\_sympa.py found the XON logits of all 5 images bit-exact with Python. Note: bm\_sys\_call("python3 ...") fails in this k5\_server version (AttributeError 'win'), so gen\_sympa\_data.py and check\_sympa.py are run by hand in $MY\_K5\_PROJ/sim/t0, the run space of thread 0.
+
+**Synthesis (qsyn\_xlr sympa\_xlr -all, 10 Dec 2026).** 6,188 logic elements after synthesis and 5,832 after fitting (limit 20,000), Fmax 71.59 MHz in the slow timing model and 78.39 MHz in the fast one (target 50 MHz), 524,288 memory bits (the 1024 x 512-bit weight memory, in M9K), 64 of 288 embedded 9-bit multipliers (one per NPE), 0 errors. The remaining warnings are not in our code: 12158 comes from the course's qsyn\_dummy\_xlr\_wrap (dangling mem\_intf pins), and 332012 / 332148 come from the missing course file /data/project/tsmc65/shared/qsyn/basic.sdc, so the timing analyzer checks against its default clock; the 71.59 MHz Fmax is still reported.
 
 ## 10. Verification plan
 
@@ -269,27 +276,29 @@ Every module gets a short deterministic testbench before it joins the next level
 | --- | --- | --- | --- |
 | npe | `tb_npe`: positive and negative bias, MACs, LOAD\_SR, SHIFT, NOP, 784-MAC worst cases (−12,877,824 and 12,777,471) | 17 hand-computed checks | PASS |
 | weight\_mem | `tb_weight_mem`: 3 lanes × 8 rows, write then read, RAM\_LAT = 2 | 9 checks: right lane, right cycle | PASS |
-| linear\_layer 4×3 | `tb_linear_layer`: biases 5, −100, 1000; inputs with and without gaps; all-zero inputs; x = 128 | sums equal the hand formulas; 9 cycles from start to done | PASS |
-| linear\_layer 784×64 | `tb_linear_layer_full`: bias\_j = 100j − 3200; set A w = j − 32 with x = 1 and x = 128; set B w = 2 only at input 10j + 5, x = k mod 128 | all 64 neurons equal the formula; 789 cycles | PASS |
-| SR chain | LOAD\_SR, then 64 SHIFTs | values leave in order 0, 1, 2 … | to do |
-| sigmoid\_core | all 255 legal inputs | equal to the sigmoid\_57 table | to do |
-| requantize | half-way ties, ±127 saturation, the most negative accumulator | equal to the section 3 formula | to do |
-| argmax, sync\_fifo | ties, all equal, maximum at index 0 and 9, output stalls | lowest index on ties; no lost logit | to do |
-| sympa\_core, REF\_TINY | 4-8-3 network with fixed small weights | every logit equal to the hand computation | to do |
-| sympa\_core, REF\_FMNIST | test images with logits and class from Python (export still to be written) | every logit bit-exact; class equal; cycles within 5% of section 7 | to do |
-| sympa\_xlr | register model + memory model for mem\_intf | same classes as the core test, through host\_regs | to do |
-| Synthesis | `qsyn_xlr sympa_xlr -all` | section 2 constraints met | to do |
+| linear\_layer 4×3 | `tb_linear_layer`: biases 5, −100, 1000; inputs with and without gaps; all-zero inputs; x = 128 | sums equal the hand formulas; the SR chain outputs the 3 sums in order 0, 1, 2; 13 cycles from start to done | PASS |
+| linear\_layer 784×64 | `tb_linear_layer_full`: bias\_j = 100j − 3200; set A w = j − 32 with x = 1 and x = 128; set B w = 2 only at input 10j + 5, x = k mod 128 | all 64 neurons equal the formula; the SR chain outputs all 64 in order 0 … 63; 854 cycles (789 + 1 LOAD\_SR + 64 SHIFT) | PASS |
+| SR chain | checked inside tb\_linear\_layer and tb\_linear\_layer\_full: LOAD\_SR, then 3 or 64 SHIFTs | values leave in order 0, 1, 2 … | PASS |
+| sigmoid\_core | tb\_sigmoid\_core: hand values on both sides of every interval border; all 256 inputs against a reference model written with plain comparisons; y never decreases | 13 hand values, 256 of 256 equal, monotonic | PASS |
+| requantize | tb\_requantize: half-way ties, ±127 saturation, the 784-MAC worst cases and both 25-bit extremes (19 hand values) | equal to the section 3 formula | PASS |
+| afb | tb\_afb: 6 sums sent one per cycle with gaps, from 0 to both 25-bit extremes | y = sigmoid(requantize(sum)) exactly one cycle later; out\_valid low in gaps | PASS |
+| argmax | tb\_argmax: ties, all equal, maximum at index 0 and 9, all negative, the 25-bit extremes, gaps, two sets back to back | lowest index on ties; out\_valid exactly once per set | PASS |
+| sympa\_core, REF\_TINY | tb\_sympa\_core: 4-8-3 network with fixed small weights, 5 inputs (each class wins once), one with gaps | every logit and class equal to the hand computation; 27 cycles (30 with gaps) | PASS |
+| sympa\_core 784-64-10 | tb\_sympa\_core\_full: b1\_j = 512(j−32), W1 = 4 only at input 10j+5; b2\_i = −3i, W2 = 1 when k mod 10 = i; x = k mod 128, 0 and 128 | all 10 logits equal the formula; class equal; 870 cycles | PASS |
+| sympa\_core, REF\_FMNIST | tb\_sympa\_core\_fmnist: the first 100 test images with the trained weights; weights.hex, test\_images.hex and expected.txt come from export\_for\_hw() in quant\_vs\_ideal.py (frozen) | every logit bit-exact; class equal; cycles within 5% of section 7 | PASS (100 of 100 bit-exact; 88 of 100 match the true label) |
+| sympa\_xlr | register model + memory model for mem\_intf | same classes as the core test, through host\_regs | PASS (tb\_sympa\_xlr: 5 images bit-exact through XMEM and host registers; 5 of 5 in launch\_k5\_sim) |
+| Synthesis | `qsyn_xlr sympa_xlr -all` | section 2 constraints met | PASS (5,832 LE, 71.59 MHz, weight bank in M9K) |
 
 ## 11. Acceptance criteria
 
 The design is accepted when all six hold; the first is already met.
 
 1. The 8-bit model in quant\_vs\_ideal.py within 1 percentage point of float on the 10,000 test images (met: 85.93% against 85.94%).
-2. sympa\_core gives bit-exact logits and the same class for the Python test images of section 10.
-3. `qsyn_xlr sympa_xlr -all` passes at 50 MHz with at most 20K LEs and the weight bank in M9K.
-4. Cycles per image within 5% of the section 7 formula (about 875).
-5. In launch\_k5\_sim, the C driver's class equals the C reference model's class for every test image (on the board too, if a board run is added).
-6. Compute and end-to-end speedups are measured and reported (section 9).
+2. sympa\_core gives bit-exact logits and the same class for the Python test images of section 10 (met: 100 of 100 images, tb\_sympa\_core\_fmnist).
+3. `qsyn_xlr sympa_xlr -all` passes at 50 MHz with at most 20K LEs and the weight bank in M9K (met: 5,832 LE, 71.59 MHz, 524,288 memory bits).
+4. Cycles per image within 5% of the section 7 formula, about 875 (met: 870 in tb\_sympa\_core\_fmnist; 918 in launch\_k5\_sim, including the XMEM read waits).
+5. In launch\_k5\_sim, the C driver's class equals the C reference model's class for every test image (on the board too, if a board run is added) (met: 5 of 5 images in launch\_k5\_sim, same classes and bit-exact logits).
+6. Compute and end-to-end speedups are measured and reported (section 9) (met: about 395x per image).
 
 ## 12. Open questions
 
@@ -303,15 +312,19 @@ Sections 8 and 9 now follow xmemcpy\_ref; these questions close the rest. Sectio
 - Platform widths: XMEM\_ADDR\_WIDTH = 16, 32-byte lines, mem\_size\_bytes up to 32, 16 host registers (xbox\_def\_pkg.sv, mem\_intf\_read.sv, mem\_intf\_write.sv, host\_regs\_intrf.sv).
 - SYMPA-Lite example: this spec no longer depends on its sections 6 to 12.
 
-**Still open** (both settle in the first simulation run)
+**Answered in the first launch\_k5\_sim run**
 
-- [ ] Measure the mem\_intf\_read latency (cycles from mem\_req to mem\_valid) in the first launch\_k5\_sim run; it sets the image-fetch and weight-load times.
-- [ ] Check whether hw/xlrs/xlrs.f must list sympa\_xlr for launch\_k5\_sim; xbox.f and xbox\_xlr\_wrap.sv under $K5\_XBOX\_SRC show it.
+- [x] mem\_intf\_read latency: about 2 cycles per read (48 waiting cycles over the 25 image reads).
+- [x] hw/xlrs/xlrs.f did not need sympa\_xlr: `launch_k5_sim sympa_xlr` builds it from sympa\_xlr.f.
+- [x] bm\_sys\_call("python3 ...") fails in this k5\_server version, so the Python helpers run by hand in $MY\_K5\_PROJ/sim/t0.
+- [x] basic.sdc is missing from /data/project/tsmc65/shared/qsyn/.
 
 **Our next steps**
 
-- [x] Layer-1 datapath: `npe`, `weight_mem` and `linear_layer`, each with its deterministic testbench (all PASS, the full 784 × 64 size included).
-- [ ] SR chain across the 64 NPEs, with its test.
-- [ ] AFB: `requantize` and `sigmoid_core`, then layer 2 and `argmax`.
-- [ ] Weight-image hex export from Python (852 rows × 64 bytes), then `sympa_xlr` from `xmemcpy_ref.sv`.
-- [ ] Synthesis with `qsyn_xlr` to check the 20K LE budget.
+- [x] Layer-1 datapath: `npe`, `weight_mem` and `linear_layer`, each with its deterministic testbench.
+- [x] SR chain across the 64 NPEs, with its test.
+- [x] AFB: `requantize` and `sigmoid_core`, then layer 2 and `argmax`.
+- [x] Weight-image hex export from Python (`export_for_hw` in quant\_vs\_ideal.py), then `sympa_xlr` from `xmemcpy_ref.sv`.
+- [x] C driver and C reference model, run in launch\_k5\_sim (XON and XOFF).
+- [x] Synthesis with `qsyn_xlr`.
+- [ ] Full FPGA build with `comp_fpga sympa_xlr` and a run on the DE10-Lite board, if the supervisor asks for it.

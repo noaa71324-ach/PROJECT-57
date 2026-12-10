@@ -90,8 +90,34 @@ def run_8bit(pixels, q, sigmoid_8bit):
     acc2 = y1 @ w2.T + b2                                   # Linear 2 (integer MAC)
     return np.argmax(acc2, axis=1)                          # predicted class
 
+# 4. Export for the hardware testbench: weights, the first n test images, expected logits
+def export_for_hw(q, pixels, labels, n=100):
+    w1, b1, F1, w2, b2, F2 = q
+    # The hardware is built for F1 = F2 = 6 (requantize shift 7 + F1 - 4 = 9) and 16-bit biases
+    assert F1 == 6 and F2 == 6, f"hardware needs F1 = F2 = 6, got F1 = {F1}, F2 = {F2}"
+    assert np.all(np.abs(np.concatenate([b1, b2])) < 32768), "a bias does not fit in 16 bits"
 
-# 4. Main
+    # Weight memory: 852 rows x 64 lanes (lane j = hidden unit j), spec section 6.1
+    rows = np.zeros((852, 64), dtype=np.int64)
+    rows[0], rows[1] = (b1 >> 8) & 255, b1 & 255                   # layer-1 bias, high then low byte
+    rows[2:786] = w1.T & 255                                       # row 2+k = weights of input k
+    rows[786, :10], rows[787, :10] = (b2 >> 8) & 255, b2 & 255     # layer-2 bias
+    rows[788:852, :10] = w2.T & 255                                # row 788+k = weights of hidden unit k
+    with open("weights.hex", "w") as f:
+        for r in rows:
+            f.write("".join(f"{v:02X}" for v in r[::-1]) + "\n")   # lane 63 first
+
+    # Inputs (0..128) and expected logits, computed as in run_8bit with our sigmoid
+    x = (256 * pixels[:n].astype(np.int64) + 255) // 510
+    acc2 = our_sigmoid_8bit(x @ w1.T + b1, 7 + F1) @ w2.T + b2
+    with open("test_images.hex", "w") as f:
+        f.write("\n".join(f"{v:02X}" for v in x.flatten()) + "\n")  # 784 lines per image
+    with open("expected.txt", "w") as f:                            # label, class, 10 logits
+        for i in range(n):
+            f.write(f"{labels[i]} {np.argmax(acc2[i])} " + " ".join(str(v) for v in acc2[i]) + "\n")
+    print(f"Exported weights.hex, test_images.hex, expected.txt ({n} images)")
+
+# 5. Main
 def main():
     torch.manual_seed(0)
     tf = transforms.ToTensor()
@@ -131,7 +157,8 @@ def main():
     print(f"Ideal (float, exact sigmoid)        : {acc_ideal:.2f}%")
     print(f"Goal 1: 8-bit, ideal sigmoid         : {acc_8bit:.2f}%   (gap {acc_8bit - acc_ideal:+.2f})")
     print(f"Goal 2: 8-bit, our sigmoid           : {acc_8bit_ours:.2f}%   (gap {acc_8bit_ours - acc_ideal:+.2f})")
-
+    # Export the frozen 8-bit network for the hardware testbench
+    export_for_hw(q, pixels, labels)
     # Graph
     names = ["Ideal\n(float)", "8-bit\n(ideal sigmoid)", "8-bit\n(our sigmoid)"]
     values = [acc_ideal, acc_8bit, acc_8bit_ours]
