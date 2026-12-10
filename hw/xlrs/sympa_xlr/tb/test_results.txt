@@ -1,5 +1,5 @@
 SYMPA-Lite testbench results
-Date:      2026-12-10 20:15
+Date:      2026-12-10 20:21
 Simulator: TOOL:	xrun(64)	23.09-s013
 
 ==== tb_npe: PASS ====
@@ -127,4 +127,19 @@ ok    most negative sum              sum=-16777216 -> y = 0, one cycle later
 ok    gap: out_valid stays low
 PASS: afb - all checks passed
 
-SUMMARY: 7 of 7 testbenches passed
+==== tb_argmax: PASS ====
+ok    reset: out_valid low
+ok    T1 max at the last index           -> index 9
+ok    T2 max at index 0                  -> index 0
+ok    T3 all equal -> lowest index       -> index 0
+ok    T4 tie at 3 and 7 -> 3             -> index 3
+ok    T5 all negative, max -5 at 6       -> index 6
+ok    T6 25-bit extremes, tie at 4 and 7 -> index 4
+ok    T7 = T4 with gaps                  -> index 3
+ok    T8a back to back, first set        -> index 0
+ok    T8b back to back, second set       -> index 9
+ok    idle: out_valid low
+ok    out_valid pulsed exactly once per set (9 sets)
+PASS: argmax - all checks passed
+
+SUMMARY: 8 of 8 testbenches passed
