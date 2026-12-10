@@ -1,5 +1,5 @@
 SYMPA-Lite testbench results
-Date:      2026-12-10 19:34
+Date:      2026-12-10 20:15
 Simulator: TOOL:	xrun(64)	23.09-s013
 
 ==== tb_npe: PASS ====
@@ -75,4 +75,56 @@ ok    T3 set B, x=k mod 128        neuron0=-3190 neuron1=-3070 neuron32=138 neur
 ok    T3 SR stream                 out#0=-3190 out#1=-3070 out#32=138 out#63=3346  (0 of 64 wrong)
 PASS: linear_layer full size (784 x 64) - all checks passed
 
-SUMMARY: 4 of 4 testbenches passed
+==== tb_requantize: PASS ====
+ok    zero                               acc=0 -> z = 0x00
+ok    just below 0.5                     acc=255 -> z = 0x00
+ok    0.5 rounds up to 1                 acc=256 -> z = 0x01
+ok    1.498 -> 1                         acc=767 -> z = 0x01
+ok    1.5 rounds up to 2                 acc=768 -> z = 0x02
+ok    -0.5 rounds up to 0                acc=-256 -> z = 0x00
+ok    -0.502 -> -1                       acc=-257 -> z = 0x81
+ok    -1.5 rounds up to -1               acc=-768 -> z = 0x81
+ok    -1.502 -> -2                       acc=-769 -> z = 0x82
+ok    16 (= 1.0 in Q3.4)                 acc=8192 -> z = 0x10
+ok    -126 (not saturated)               acc=-64768 -> z = 0xfe
+ok    127 (largest without clamp)        acc=65023 -> z = 0x7f
+ok    128 -> clamp to 127                acc=65280 -> z = 0x7f
+ok    -127                               acc=-65024 -> z = 0xff
+ok    -128 -> clamp to -127              acc=-65281 -> z = 0xff
+ok    784-MAC worst case, positive       acc=12777471 -> z = 0x7f
+ok    784-MAC worst case, negative       acc=-12877824 -> z = 0xff
+ok    largest 25-bit value               acc=16777215 -> z = 0x7f
+ok    most negative 25-bit value         acc=-16777216 -> z = 0xff
+PASS: requantize - all checks passed
+
+==== tb_sigmoid_core: PASS ====
+ok    x = 0                        x=0x00 -> y = 64 (= 0.5000)
+ok    x = 0.5                      x=0x08 -> y = 80 (= 0.6250)
+ok    x = 1.0                      x=0x10 -> y = 93 (= 0.7266)
+ok    x = -1.0                     x=0x90 -> y = 35 (= 0.2734)
+ok    x = 2.5                      x=0x28 -> y = 118 (= 0.9219)
+ok    x = 7.9375 (largest)         x=0x7f -> y = 128 (= 1.0000)
+ok    x = -7.9375                  x=0xff -> y = 0 (= 0.0000)
+ok    x = 0.625  (below 0.6875)    x=0x0a -> y = 84 (= 0.6562)
+ok    x = 0.6875 (border)          x=0x0b -> y = 85 (= 0.6641)
+ok    x = 1.4375 (below 1.5)       x=0x17 -> y = 103 (= 0.8047)
+ok    x = 1.5    (border)          x=0x18 -> y = 104 (= 0.8125)
+ok    x = 4.9375 (below 5)         x=0x4f -> y = 127 (= 0.9922)
+ok    x = 5.0    (border)          x=0x50 -> y = 128 (= 1.0000)
+ok    all 256 inputs equal the reference model
+ok    y never decreases for x = 0 .. 7.9375
+PASS: sigmoid_core - all checks passed
+
+==== tb_afb: PASS ====
+ok    reset: out_valid low
+ok    sum 0                          sum=0 -> y = 64, one cycle later
+ok    sum 8192 (z = 1.0)             sum=8192 -> y = 93, one cycle later
+ok    sum -8192 (z = -1.0)           sum=-8192 -> y = 35, one cycle later
+ok    gap: out_valid stays low
+ok    sum 20480 (z = 2.5)            sum=20480 -> y = 118, one cycle later
+ok    largest sum                    sum=16777215 -> y = 128, one cycle later
+ok    most negative sum              sum=-16777216 -> y = 0, one cycle later
+ok    gap: out_valid stays low
+PASS: afb - all checks passed
+
+SUMMARY: 7 of 7 testbenches passed

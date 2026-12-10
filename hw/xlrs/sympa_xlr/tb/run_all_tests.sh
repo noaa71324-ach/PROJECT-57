@@ -6,8 +6,8 @@
 cd "$(dirname "$0")" || exit 1
 export PATH=/tools/cadence/XCELIUM/23.09.013/tools/bin:$PATH
 
-RTL="../sympa_pkg.sv ../npe.sv ../weight_mem.sv ../linear_layer.sv"
-TESTS="npe weight_mem linear_layer linear_layer_full"
+RTL="../sympa_pkg.sv ../npe.sv ../weight_mem.sv ../linear_layer.sv ../requantize.sv ../sigmoid_core.sv ../afb.sv"
+TESTS="npe weight_mem linear_layer linear_layer_full requantize sigmoid_core afb"
 OUT=test_results.txt
 
 {
