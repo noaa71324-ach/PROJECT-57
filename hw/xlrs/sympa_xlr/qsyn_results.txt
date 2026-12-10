@@ -1,0 +1,7 @@
+qsyn_xlr sympa_xlr -all  (2026-12-10 21:36)
+
+; Total logic elements               ; 5,832 / 49,760 ( 12 % )                         ;
+; Total memory bits                  ; 524,288 / 1,677,312 ( 31 % )                    ;
+; Embedded Multiplier 9-bit elements ; 64 / 288 ( 22 % )                               ;
+; 71.59 MHz ; 71.59 MHz       ; clk        ;      ;
+; 78.39 MHz ; 78.39 MHz       ; clk        ;      ;
