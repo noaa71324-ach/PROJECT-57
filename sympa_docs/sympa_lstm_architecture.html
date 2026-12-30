@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYMPA-LSTM Architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column; each figure is a white "datasheet" plate with a caption. */
+  :root {
+    --bg: #f3f6f7;
+    --surface: #ffffff;
+    --fg: #15212b;
+    --muted: #586673;
+    --line: #c8d2da;
+    --bar: #dfe6ec;
+    --accent: #0b7a62;
+    --accent-soft: #d6efe7;
+    --font-he: "Heebo", "Arial Hebrew", "Segoe UI", system-ui, sans-serif;
+    --font-draw: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1519; --surface: #161e24; --fg: #e3e9ed; --muted: #93a2ae;
+      --line: #2d3943; --bar: #24303a; --accent: #45c7a4; --accent-soft: #163a31;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1519; --surface: #161e24; --fg: #e3e9ed; --muted: #93a2ae;
+    --line: #2d3943; --bar: #24303a; --accent: #45c7a4; --accent-soft: #163a31;
+    color-scheme: dark;
+  }
+
+  body { background: var(--bg); color: var(--fg); margin: 0; font-family: var(--font-draw); font-size: 16px; line-height: 1.6; }
+  .page {
+    max-width: 1060px; margin: 0 auto;
+    padding-block: 36px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid; gap: 28px;
+  }
+  header { display: grid; gap: 8px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--accent); text-transform: uppercase; }
+  h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.2; margin: 0; font-weight: 700; text-wrap: balance; }
+  h2 { font-size: 20px; margin: 0; font-weight: 700; text-wrap: balance; }
+  p { margin: 0; max-width: 68ch; }
+  .muted { color: var(--muted); }
+
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0; }
+  .facts div { background: var(--surface); padding: 12px 14px; display: grid; gap: 2px; min-width: 0; }
+  .facts dt { font-size: 13px; color: var(--muted); }
+  .facts dd { margin: 0; font-family: var(--font-mono); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; }
+
+  section { display: grid; gap: 12px; }
+  figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: grid; }
+  .plate { overflow-x: auto; padding: 16px; direction: ltr; }
+  .plate svg { display: block; width: 100%; height: auto; color: var(--fg); font-family: var(--font-draw); }
+  .plate svg.wide { min-width: 760px; }
+  .plate svg.mid { min-width: 680px; }
+  figcaption { border-top: 1px solid var(--line); padding: 12px 16px; font-size: 15px; color: var(--muted); }
+  figcaption b { color: var(--fg); font-weight: 600; }
+
+  /* drawing classes (page CSS styles the inline SVG) */
+  svg text { fill: currentColor; font-size: 13px; }
+  svg .sm { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: var(--font-mono); }
+  svg .b { font-weight: 600; }
+  svg .big { font-size: 24px; }
+  svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.3; }
+  svg .acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+  svg .bound { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 6 5; }
+  svg .w { fill: none; stroke: currentColor; stroke-width: 1.3; }
+  svg .bus { fill: none; stroke: currentColor; stroke-width: 3; }
+  svg .wa { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+  svg .mk { fill: currentColor; }
+  svg .mka { fill: var(--accent); }
+  svg .bar { fill: var(--bar); stroke: none; }
+  svg .bara { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .axis { stroke: var(--muted); stroke-width: 1; }
+  svg .dot { fill: currentColor; }
+
+  code { font-family: var(--font-mono); font-size: .9em; direction: ltr; unicode-bidi: isolate; }
+  .note { font-size: 14px; color: var(--muted); border-inline-start: 3px solid var(--line); padding-inline-start: 12px; }
+  @media (max-width: 640px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  * { box-sizing: border-box; }
+  @media print { @page { size: A4; margin: 12mm; } figure, .facts { break-inside: avoid; } h2 { break-after: avoid; } .plate { overflow: visible; } .plate svg.wide, .plate svg.mid { min-width: 0; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+<div class="eyebrow">Based on Medus et al., IEEE Access 2019 · Keyword spotting · LSTM 64</div>
+<h1>Accelerator architecture: SYMPA-LSTM with our sigmoid</h1>
+<p class="muted">Four drawings of <code>lstm_xlr</code> as built: the whole accelerator inside K5-XBOX, one NPE, the cell update unit, and the timing of one step and one recording. All results are from simulation and synthesis. It has not been run on the board yet.</p>
+</header>
+<dl class="facts">
+<div><dt>Network</dt><dd>LSTM 64 → 12</dd></div>
+<div><dt>NPEs</dt><dd>64</dd></div>
+<div><dt>Cycles per recording</dt><dd>21,691</dd></div>
+<div><dt>Time at 50 MHz</dt><dd>0.43 ms</dd></div>
+<div><dt>Accuracy, 8 bit + our sigmoid</dt><dd>92.37%</dd></div>
+<div><dt>Logic after the fitter</dt><dd>6,138 LEs (12%)</dd></div>
+<div><dt>Fmax</dt><dd>68.99 MHz</dd></div>
+<div><dt>Speedup over C on K5</dt><dd>381×</dd></div>
+</dl>
+<section>
+<h2>1. The accelerator: data flow</h2>
+<figure>
+<div class="plate"><svg class="wide" viewBox="0 0 990 692" role="img" aria-label="Block diagram of lstm_xlr: XMEM supplies weights and one recording; 64 NPEs compute four gates per step; the sums pass through one activation block; cell_unit updates c and h; h feeds back; after 49 steps 12 raw logits go to argmax and to XMEM."><defs><marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker><marker id="f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mka" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text x="105" y="36" text-anchor="middle" class="sm mono">K5-XBOX</text>
+<rect class="box" x="20" y="50" width="170" height="60" rx="6"/>
+<text x="105.0" y="78.0" text-anchor="middle" class="b">CPU</text>
+<text x="105.0" y="95.0" text-anchor="middle" class="sm">C driver</text>
+<rect class="box" x="20" y="225" width="170" height="60" rx="6"/>
+<text x="105.0" y="253.0" text-anchor="middle" class="b mono">XMEM</text>
+<text x="105.0" y="270.0" text-anchor="middle" class="sm">weights · recordings · results</text>
+<rect class="bound" x="225" y="14" width="750" height="668" rx="10"/><text x="240" y="672" text-anchor="start" class="sm mono">lstm_xlr · our accelerator</text>
+<rect class="box" x="430" y="50" width="170" height="50" rx="6"/>
+<text x="515.0" y="73.0" text-anchor="middle" class="b mono">host_regs</text>
+<text x="515.0" y="90.0" text-anchor="middle" class="sm">10 registers</text>
+<rect class="box" x="700" y="50" width="190" height="50" rx="6"/>
+<text x="795.0" y="73.0" text-anchor="middle" class="b mono">control FSMs</text>
+<text x="795.0" y="90.0" text-anchor="middle" class="sm">49 steps · 4 gates · output</text>
+<polyline class="w" points="190,72 428,72" marker-end="url(#f1)"/>
+<text x="310" y="65" text-anchor="middle" class="sm">write START</text>
+<polyline class="w" points="430,92 192,92" marker-end="url(#f1)"/>
+<text x="310" y="108" text-anchor="middle" class="sm">read class, cycles</text>
+<polyline class="w" points="600,75 698,75" marker-end="url(#f1)"/>
+<text x="650" y="67" text-anchor="middle" class="sm">start</text>
+<polyline class="w" points="795,100 795,118" marker-end="url(#f1)"/>
+<text x="805" y="113" text-anchor="start" class="sm">row address</text>
+<rect class="box" x="430" y="120" width="460" height="40" rx="6"/>
+<text x="660.0" y="138.0" text-anchor="middle" class="b mono">weight_mem (M9K)</text>
+<text x="660.0" y="155.0" text-anchor="middle" class="sm">512 rows × 64 lanes × 8 bit · 370 rows used</text>
+<polyline class="w" points="190,240 250,240 250,140 428,140" marker-end="url(#f1)"/>
+<text x="340" y="133" text-anchor="middle" class="sm">weights, loaded once</text>
+<polyline class="bus" points="320,200 320,182 822,182"/>
+<text x="332" y="174" text-anchor="start" class="sm">broadcast, 1 value / cycle</text>
+<rect class="box" x="270" y="200" width="100" height="36" rx="6"/>
+<text x="320.0" y="223.0" text-anchor="middle" class="b">input mux</text>
+<rect class="box" x="270" y="255" width="100" height="46" rx="6"/>
+<text x="320.0" y="276.0" text-anchor="middle" class="b mono">x_mem</text>
+<text x="320.0" y="293.0" text-anchor="middle" class="sm">490 × 9 bit</text>
+<rect class="box" x="270" y="370" width="100" height="46" rx="6"/>
+<text x="320.0" y="391.0" text-anchor="middle" class="b mono">h_mem</text>
+<text x="320.0" y="408.0" text-anchor="middle" class="sm">64 × 9 bit</text>
+<polyline class="w" points="190,275 268,275" marker-end="url(#f1)"/>
+<text x="247" y="268" text-anchor="middle" class="sm">MFCC</text>
+<polyline class="w" points="320,255 320,238" marker-end="url(#f1)"/>
+<polyline class="wa" points="370,393 392,393 392,218 372,218" marker-end="url(#f1a)"/>
+<polyline class="w" points="498,160 498,198" marker-end="url(#f1)"/>
+<polyline class="w" points="452,182 452,198" marker-end="url(#f1)"/>
+<rect class="box" x="430" y="200" width="90" height="70" rx="6"/><text x="475" y="226" text-anchor="middle" class="b mono">NPE 63</text>
+<text x="475" y="244" text-anchor="middle" class="sm">MAC 9×9</text>
+<text x="475" y="260" text-anchor="middle" class="sm">acc 25b</text>
+<polyline class="w" points="475,270 475,298" marker-end="url(#f1)"/>
+<rect class="box" x="430" y="300" width="90" height="34" rx="4"/><text x="475" y="322" text-anchor="middle" class="mono">SR 63</text>
+<polyline class="w" points="608,160 608,198" marker-end="url(#f1)"/>
+<polyline class="w" points="562,182 562,198" marker-end="url(#f1)"/>
+<rect class="box" x="540" y="200" width="90" height="70" rx="6"/><text x="585" y="226" text-anchor="middle" class="b mono">NPE 62</text>
+<text x="585" y="244" text-anchor="middle" class="sm">MAC 9×9</text>
+<text x="585" y="260" text-anchor="middle" class="sm">acc 25b</text>
+<polyline class="w" points="585,270 585,298" marker-end="url(#f1)"/>
+<rect class="box" x="540" y="300" width="90" height="34" rx="4"/><text x="585" y="322" text-anchor="middle" class="mono">SR 62</text>
+<polyline class="w" points="718,160 718,198" marker-end="url(#f1)"/>
+<polyline class="w" points="672,182 672,198" marker-end="url(#f1)"/>
+<rect class="box" x="650" y="200" width="90" height="70" rx="6"/><text x="695" y="226" text-anchor="middle" class="b mono">NPE 61</text>
+<text x="695" y="244" text-anchor="middle" class="sm">MAC 9×9</text>
+<text x="695" y="260" text-anchor="middle" class="sm">acc 25b</text>
+<polyline class="w" points="695,270 695,298" marker-end="url(#f1)"/>
+<rect class="box" x="650" y="300" width="90" height="34" rx="4"/><text x="695" y="322" text-anchor="middle" class="mono">SR 61</text>
+<polyline class="w" points="868,160 868,198" marker-end="url(#f1)"/>
+<polyline class="w" points="822,182 822,198" marker-end="url(#f1)"/>
+<rect class="box" x="800" y="200" width="90" height="70" rx="6"/><text x="845" y="226" text-anchor="middle" class="b mono">NPE 0</text>
+<text x="845" y="244" text-anchor="middle" class="sm">MAC 9×9</text>
+<text x="845" y="260" text-anchor="middle" class="sm">acc 25b</text>
+<polyline class="w" points="845,270 845,298" marker-end="url(#f1)"/>
+<rect class="box" x="800" y="300" width="90" height="34" rx="4"/><text x="845" y="322" text-anchor="middle" class="mono">SR 0</text>
+<text x="770" y="240" text-anchor="middle" class="b">···</text>
+<text x="770" y="321" text-anchor="middle" class="b">···</text>
+<text x="770" y="289" text-anchor="middle" class="sm">load at gate end</text>
+<polyline class="w" points="520,317 538,317" marker-end="url(#f1)"/>
+<polyline class="w" points="630,317 648,317" marker-end="url(#f1)"/>
+<polyline class="w" points="740,317 756,317"/>
+<polyline class="w" points="784,317 798,317" marker-end="url(#f1)"/>
+<text x="660" y="354" text-anchor="middle" class="sm">shift toward SR 0 → 1 sum / cycle, while the NPEs compute the next gate</text>
+<polyline class="w" points="890,317 935,317 935,610 922,610" marker-end="url(#f1)"/>
+<circle class="dot" cx="935" cy="417" r="3"/>
+<polyline class="w" points="935,417 892,417" marker-end="url(#f1)"/>
+<text x="919" y="409" text-anchor="middle" class="sm">gates</text>
+<rect class="bound" x="458" y="382" width="444" height="68" rx="8"/><text x="466" y="376" text-anchor="start" class="sm mono">afb · 2 clocks</text>
+<rect class="box" x="700" y="394" width="190" height="44" rx="6"/>
+<text x="795.0" y="414.0" text-anchor="middle" class="b mono">requantize</text>
+<text x="795.0" y="431.0" text-anchor="middle" class="sm">shift per gate · sat ±127</text>
+<polyline class="w" points="700,417 652,417" marker-end="url(#f1)"/>
+<text x="676" y="409" text-anchor="middle" class="sm mono">Q3.4</text>
+<rect class="acc" x="470" y="394" width="180" height="44" rx="6"/>
+<text x="560.0" y="414.0" text-anchor="middle" class="b mono">sigmoid_57</text>
+<text x="560.0" y="431.0" text-anchor="middle" class="sm">y, or 2y − 128 for tanh</text>
+<polyline class="wa" points="470,417 440,417 440,505 468,505" marker-end="url(#f1a)"/>
+<polyline class="wa" points="440,505 440,560 700,560 700,532" marker-end="url(#f1a)"/>
+<text x="418" y="497" text-anchor="middle" class="sm">f, i, o</text>
+<text x="570" y="552" text-anchor="middle" class="sm">g, then tanh(c)</text>
+<rect class="box" x="470" y="480" width="130" height="50" rx="6"/>
+<text x="535.0" y="503.0" text-anchor="middle" class="b mono">f, i, o mem</text>
+<text x="535.0" y="520.0" text-anchor="middle" class="sm">64 × 8 bit each</text>
+<polyline class="w" points="600,505 658,505" marker-end="url(#f1)"/>
+<rect class="box" x="660" y="480" width="130" height="50" rx="6"/>
+<text x="725.0" y="503.0" text-anchor="middle" class="b mono">cell_unit</text>
+<text x="725.0" y="520.0" text-anchor="middle" class="sm">new c, then new h</text>
+<rect class="box" x="840" y="480" width="80" height="50" rx="6"/>
+<text x="880.0" y="503.0" text-anchor="middle" class="b mono">c_mem</text>
+<text x="880.0" y="520.0" text-anchor="middle" class="sm">64 × 16 bit</text>
+<polyline class="w" points="790,493 838,493" marker-end="url(#f1)"/>
+<text x="815" y="487" text-anchor="middle" class="sm">new c</text>
+<polyline class="w" points="840,517 792,517" marker-end="url(#f1)"/>
+<text x="815" y="531" text-anchor="middle" class="sm">old c</text>
+<polyline class="w" points="870,480 870,440" marker-end="url(#f1)"/>
+<text x="862" y="466" text-anchor="end" class="sm">new c, for tanh</text>
+<polyline class="wa" points="750,530 750,588 320,588 320,418" marker-end="url(#f1a)"/>
+<text x="530" y="604" text-anchor="middle" class="sm">new h: used by all four gates of the next step</text>
+<rect class="box" x="800" y="590" width="120" height="40" rx="6"/>
+<text x="860.0" y="608.0" text-anchor="middle" class="b mono">argmax</text>
+<text x="860.0" y="625.0" text-anchor="middle" class="sm">12 logits → class</text>
+<text x="945" y="560" text-anchor="middle" class="sm"></text>
+<polyline class="w" points="860,590 860,572 960,572 960,34 515,34 515,48" marker-end="url(#f1)"/>
+<text x="740" y="28" text-anchor="middle" class="sm">class 0..11, cycles</text>
+<circle class="dot" cx="935" cy="610" r="3"/>
+<polyline class="w" points="935,610 935,652 105,652 105,287" marker-end="url(#f1)"/>
+<text x="530" y="646" text-anchor="middle" class="sm">12 raw logits → XMEM</text>
+</svg></div>
+<figcaption><b>What it shows:</b> in every step the NPEs compute four gates one after the other. Each value of <code>x</code> and of the previous <code>h</code> is broadcast to all 64 NPEs, and each NPE multiplies it by its own weight. The finished sums leave through the SR chain, one per cycle, into <b>the single activation block, <code>sigmoid_57</code></b>, which also gives tanh. The green path is the feedback: the new <code>h</code> returns as an input of the next step. After 49 steps the output layer skips the sigmoid, and its 12 raw sums go to <code>argmax</code> and to XMEM. The MFCC input values are computed in advance in Python.</figcaption>
+</figure>
+</section>
+<section>
+<h2>2. One NPE</h2>
+<figure>
+<div class="plate"><svg class="mid" viewBox="0 0 900 230" role="img" aria-label="One NPE: a signed 9-bit input times a signed 8-bit weight, added to a 25-bit accumulator that starts from a 16-bit bias; the shift register has its own operation code."><defs><marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker><marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mka" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text x="20" y="74" text-anchor="start" class="b mono">x or h</text>
+<text x="20" y="90" text-anchor="start" class="sm">9b signed Q1.7</text>
+<polyline class="w" points="130,80 218,80" marker-end="url(#f2)"/>
+<text x="20" y="124" text-anchor="start" class="b mono">w_j</text>
+<text x="20" y="140" text-anchor="start" class="sm">8b signed · lane j</text>
+<polyline class="w" points="130,130 218,130" marker-end="url(#f2)"/>
+<rect class="box" x="220" y="55" width="110" height="100" rx="6"/><text x="275" y="100" text-anchor="middle" class="big">×</text>
+<text x="275" y="124" text-anchor="middle" class="sm">9×9 multiplier</text>
+<text x="275" y="140" text-anchor="middle" class="sm">embedded</text>
+<polyline class="w" points="330,105 386,105" marker-end="url(#f2)"/>
+<text x="358" y="97" text-anchor="middle" class="sm mono">17b</text>
+<circle class="box" cx="410" cy="105" r="22"/><text x="410" y="112" text-anchor="middle" class="big">+</text>
+<polyline class="w" points="432,105 478,105" marker-end="url(#f2)"/>
+<text x="545" y="18" text-anchor="middle" class="sm">16b bias: two bytes on the w lane</text>
+<polyline class="w" points="545,26 545,63" marker-end="url(#f2)"/>
+<rect class="box" x="480" y="65" width="130" height="80" rx="6"/><text x="545" y="87" text-anchor="middle" class="b mono">acc_op</text>
+<text x="545" y="108" text-anchor="middle" class="sm mono">BIAS: acc ← b</text>
+<text x="545" y="126" text-anchor="middle" class="sm mono">MAC: acc ← acc+p</text>
+<polyline class="w" points="610,105 648,105" marker-end="url(#f2)"/>
+<rect class="box" x="650" y="80" width="90" height="50" rx="6"/>
+<text x="695.0" y="103.0" text-anchor="middle" class="b mono">acc</text>
+<text x="695.0" y="120.0" text-anchor="middle" class="sm">25b register</text>
+<polyline class="w" points="740,105 808,105" marker-end="url(#f2)"/>
+<circle class="dot" cx="765" cy="105" r="3"/>
+<text x="787" y="97" text-anchor="middle" class="sm">load</text>
+<polyline class="w" points="765,105 765,200 410,200 410,129" marker-end="url(#f2)"/>
+<text x="590" y="216" text-anchor="middle" class="sm">feedback: the next product adds to the same acc</text>
+<rect class="box" x="810" y="80" width="75" height="50" rx="6"/>
+<text x="847.5" y="103.0" text-anchor="middle" class="b mono">SR</text>
+<text x="847.5" y="120.0" text-anchor="middle" class="sm">25b</text>
+<polyline class="w" points="847,38 847,78" marker-end="url(#f2)"/>
+<text x="847" y="32" text-anchor="middle" class="sm">from SR j+1</text>
+<polyline class="w" points="847,130 847,170" marker-end="url(#f2)"/>
+<text x="847" y="186" text-anchor="middle" class="sm">to SR j−1</text>
+<text x="830" y="212" text-anchor="middle" class="sm mono">sr_op: load / shift</text>
+</svg></div>
+<figcaption><b>What it shows:</b> one hardware neuron. The input is now signed, because <code>h</code> can be negative. The accumulator and the shift register have separate operation codes, so the chain can shift out one gate while the NPE already computes the next one.</figcaption>
+</figure>
+</section>
+<section>
+<h2>3. cell_unit: the LSTM memory update</h2>
+<figure>
+<div class="plate"><svg class="mid" viewBox="0 0 900 260" role="img" aria-label="cell_unit: two multipliers, rounding, adder and clamp. First pass gives the new cell state c, second pass gives the new output h."><defs><marker id="f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker><marker id="f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mka" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text x="20" y="54" text-anchor="start" class="b mono">f</text>
+<text x="36" y="54" text-anchor="start" class="sm">0..128</text>
+<text x="20" y="84" text-anchor="start" class="b mono">old c</text>
+<text x="66" y="84" text-anchor="start" class="sm">Q3.12</text>
+<polyline class="w" points="110,50 178,50" marker-end="url(#f3)"/>
+<polyline class="w" points="110,80 178,80" marker-end="url(#f3)"/>
+<rect class="box" x="180" y="35" width="80" height="60" rx="6"/>
+<text x="220.0" y="63.0" text-anchor="middle" class="b">×</text>
+<text x="220.0" y="80.0" text-anchor="middle" class="sm">f · c</text>
+<text x="20" y="154" text-anchor="start" class="b mono">i | o</text>
+<text x="66" y="154" text-anchor="start" class="sm">0..128</text>
+<text x="20" y="189" text-anchor="start" class="b mono">g | tanh(c)</text>
+<polyline class="w" points="110,150 178,150" marker-end="url(#f3)"/>
+<polyline class="w" points="110,185 178,185" marker-end="url(#f3)"/>
+<rect class="box" x="180" y="135" width="80" height="65" rx="6"/>
+<text x="220.0" y="165.5" text-anchor="middle" class="b">×</text>
+<text x="220.0" y="182.5" text-anchor="middle" class="sm">shared</text>
+<polyline class="w" points="260,65 288,65" marker-end="url(#f3)"/>
+<rect class="box" x="290" y="45" width="40" height="40" rx="6"/>
+<text x="310.0" y="70.0" text-anchor="middle" class="sm mono">reg</text>
+<polyline class="w" points="260,167 288,167" marker-end="url(#f3)"/>
+<rect class="box" x="290" y="147" width="40" height="40" rx="6"/>
+<text x="310.0" y="172.0" text-anchor="middle" class="sm mono">reg</text>
+<polyline class="w" points="330,65 388,65" marker-end="url(#f3)"/>
+<rect class="box" x="390" y="45" width="130" height="40" rx="6"/>
+<text x="455.0" y="70.0" text-anchor="middle" class="mono">(p + 64) &gt;&gt;&gt; 7</text>
+<polyline class="w" points="330,167 355,167 355,130 388,130" marker-end="url(#f3)"/>
+<rect class="box" x="390" y="110" width="130" height="40" rx="6"/>
+<text x="455.0" y="135.0" text-anchor="middle" class="mono">(p + 2) &gt;&gt;&gt; 2</text>
+<circle class="dot" cx="355" cy="167" r="3"/>
+<polyline class="w" points="355,167 355,205 388,205" marker-end="url(#f3)"/>
+<rect class="box" x="390" y="185" width="130" height="40" rx="6"/>
+<text x="455.0" y="210.0" text-anchor="middle" class="mono">(p + 64) &gt;&gt;&gt; 7</text>
+<polyline class="w" points="520,65 536,65 536,88 550,88" marker-end="url(#f3)"/>
+<polyline class="w" points="520,130 536,130 536,106 550,106" marker-end="url(#f3)"/>
+<circle class="box" cx="572" cy="97" r="22"/><text x="572" y="104" text-anchor="middle" class="big">+</text>
+<polyline class="w" points="594,97 618,97" marker-end="url(#f3)"/>
+<rect class="box" x="620" y="72" width="100" height="50" rx="6"/>
+<text x="670.0" y="95.0" text-anchor="middle" class="b mono">clamp</text>
+<text x="670.0" y="112.0" text-anchor="middle" class="sm">±32,767</text>
+<polyline class="w" points="720,97 738,97" marker-end="url(#f3)"/>
+<rect class="box" x="740" y="77" width="40" height="40" rx="6"/>
+<text x="760.0" y="102.0" text-anchor="middle" class="sm mono">reg</text>
+<polyline class="w" points="780,97 808,97" marker-end="url(#f3)"/>
+<text x="815" y="95" text-anchor="start" class="b mono">new c</text>
+<text x="815" y="111" text-anchor="start" class="sm">→ c_mem</text>
+<polyline class="w" points="520,205 738,205" marker-end="url(#f3)"/>
+<rect class="box" x="740" y="185" width="40" height="40" rx="6"/>
+<text x="760.0" y="210.0" text-anchor="middle" class="sm mono">reg</text>
+<polyline class="w" points="780,205 808,205" marker-end="url(#f3)"/>
+<text x="815" y="203" text-anchor="start" class="b mono">new h</text>
+<text x="815" y="219" text-anchor="start" class="sm">→ h_mem</text>
+<text x="310" y="248" text-anchor="middle" class="sm mono">clock 1</text>
+<text x="760" y="248" text-anchor="middle" class="sm mono">clock 2</text>
+</svg></div>
+<figcaption><b>What it shows:</b> the main new block. First pass: <code>new c = f·c + i·g</code>, meaning how much to keep of the old memory plus how much to add of the new. Second pass: <code>new h = o·tanh(new c)</code>. The two passes never overlap, so they share the lower multiplier. One element per cycle, two clocks of latency.</figcaption>
+</figure>
+</section>
+<section>
+<h2>4. One step and one recording over time</h2>
+<figure>
+<div class="plate"><svg class="mid" viewBox="0 0 900 330" role="img" aria-label="Timeline of one step: four gates of 76 cycles, each shifted out through the activation block during the next gate, then the c and h updates. A recording is 49 steps of 441 cycles plus 81 cycles for the output layer."><text x="856" y="24" text-anchor="end" class="b mono">one step = 441 cycles = 8.8 µs @ 50 MHz</text>
+<text x="140" y="64" text-anchor="end" class="sm">NPE array</text>
+<text x="140" y="109" text-anchor="end" class="sm">afb input</text>
+<text x="140" y="154" text-anchor="end" class="sm">cell_unit</text>
+<rect class="bar" x="150.0" y="47" width="120.1" height="26" rx="3"/><text x="210.8" y="64" text-anchor="middle" class="sm mono">gate f</text>
+<rect class="bar" x="271.6" y="47" width="120.1" height="26" rx="3"/><text x="332.4" y="64" text-anchor="middle" class="sm mono">gate i</text>
+<rect class="bar" x="393.2" y="47" width="120.1" height="26" rx="3"/><text x="454.0" y="64" text-anchor="middle" class="sm mono">gate o</text>
+<rect class="bar" x="514.8" y="47" width="120.1" height="26" rx="3"/><text x="575.6" y="64" text-anchor="middle" class="sm mono">gate g</text>
+<rect class="bara" x="276.4" y="92" width="100.9" height="26" rx="3"/><text x="327.6" y="109" text-anchor="middle" class="sm mono">f</text>
+<rect class="bara" x="398.0" y="92" width="100.9" height="26" rx="3"/><text x="449.2" y="109" text-anchor="middle" class="sm mono">i</text>
+<rect class="bara" x="519.6" y="92" width="100.9" height="26" rx="3"/><text x="570.8" y="109" text-anchor="middle" class="sm mono">o</text>
+<rect class="bara" x="641.2" y="92" width="100.9" height="26" rx="3"/><text x="692.4" y="109" text-anchor="middle" class="sm mono">g</text>
+<rect class="bara" x="746.8" y="92" width="100.9" height="26" rx="3"/><text x="798.0" y="109" text-anchor="middle" class="sm mono">tanh(c)</text>
+<rect class="bar" x="644.4" y="137" width="100.9" height="26" rx="3"/><text x="695.6" y="154" text-anchor="middle" class="sm mono">new c</text>
+<rect class="bar" x="750.0" y="137" width="100.9" height="26" rx="3"/><text x="801.2" y="154" text-anchor="middle" class="sm mono">new h</text>
+<line class="axis" x1="150" y1="181" x2="855.6" y2="181"/><line class="axis" x1="150.0" y1="177" x2="150.0" y2="185"/><text x="150.0" y="199" text-anchor="middle" class="sm mono">0</text>
+<line class="axis" x1="271.6" y1="177" x2="271.6" y2="185"/><text x="271.6" y="199" text-anchor="middle" class="sm mono">76</text>
+<line class="axis" x1="393.2" y1="177" x2="393.2" y2="185"/><text x="393.2" y="199" text-anchor="middle" class="sm mono">152</text>
+<line class="axis" x1="514.8" y1="177" x2="514.8" y2="185"/><text x="514.8" y="199" text-anchor="middle" class="sm mono">228</text>
+<line class="axis" x1="636.4" y1="177" x2="636.4" y2="185"/><text x="636.4" y="199" text-anchor="middle" class="sm mono">304</text>
+<line class="axis" x1="743.6" y1="177" x2="743.6" y2="185"/><text x="743.6" y="199" text-anchor="middle" class="sm mono">371</text>
+<line class="axis" x1="855.6" y1="177" x2="855.6" y2="185"/><text x="855.6" y="199" text-anchor="middle" class="sm mono">441</text>
+<text x="856" y="240" text-anchor="end" class="b mono">one recording = 21,691 cycles = 0.43 ms</text>
+<text x="140" y="275" text-anchor="end" class="sm">49 steps</text>
+<rect class="bar" x="150.0" y="258" width="13" height="26" rx="2"/><rect class="bar" x="164.4" y="258" width="13" height="26" rx="2"/><rect class="bar" x="178.7" y="258" width="13" height="26" rx="2"/><rect class="bar" x="193.1" y="258" width="13" height="26" rx="2"/><rect class="bar" x="207.4" y="258" width="13" height="26" rx="2"/><rect class="bar" x="221.8" y="258" width="13" height="26" rx="2"/><rect class="bar" x="236.1" y="258" width="13" height="26" rx="2"/><rect class="bar" x="250.5" y="258" width="13" height="26" rx="2"/><rect class="bar" x="264.8" y="258" width="13" height="26" rx="2"/><rect class="bar" x="279.1" y="258" width="13" height="26" rx="2"/><rect class="bar" x="293.5" y="258" width="13" height="26" rx="2"/><rect class="bar" x="307.8" y="258" width="13" height="26" rx="2"/><rect class="bar" x="322.2" y="258" width="13" height="26" rx="2"/><rect class="bar" x="336.5" y="258" width="13" height="26" rx="2"/><rect class="bar" x="350.9" y="258" width="13" height="26" rx="2"/><rect class="bar" x="365.2" y="258" width="13" height="26" rx="2"/><rect class="bar" x="379.6" y="258" width="13" height="26" rx="2"/><rect class="bar" x="393.9" y="258" width="13" height="26" rx="2"/><rect class="bar" x="408.3" y="258" width="13" height="26" rx="2"/><rect class="bar" x="422.6" y="258" width="13" height="26" rx="2"/><rect class="bar" x="436.9" y="258" width="13" height="26" rx="2"/><rect class="bar" x="451.3" y="258" width="13" height="26" rx="2"/><rect class="bar" x="465.6" y="258" width="13" height="26" rx="2"/><rect class="bar" x="480.0" y="258" width="13" height="26" rx="2"/><rect class="bar" x="494.3" y="258" width="13" height="26" rx="2"/><rect class="bar" x="508.7" y="258" width="13" height="26" rx="2"/><rect class="bar" x="523.0" y="258" width="13" height="26" rx="2"/><rect class="bar" x="537.4" y="258" width="13" height="26" rx="2"/><rect class="bar" x="551.7" y="258" width="13" height="26" rx="2"/><rect class="bar" x="566.1" y="258" width="13" height="26" rx="2"/><rect class="bar" x="580.4" y="258" width="13" height="26" rx="2"/><rect class="bar" x="594.7" y="258" width="13" height="26" rx="2"/><rect class="bar" x="609.1" y="258" width="13" height="26" rx="2"/><rect class="bar" x="623.4" y="258" width="13" height="26" rx="2"/><rect class="bar" x="637.8" y="258" width="13" height="26" rx="2"/><rect class="bar" x="652.1" y="258" width="13" height="26" rx="2"/><rect class="bar" x="666.5" y="258" width="13" height="26" rx="2"/><rect class="bar" x="680.8" y="258" width="13" height="26" rx="2"/><rect class="bar" x="695.2" y="258" width="13" height="26" rx="2"/><rect class="bar" x="709.5" y="258" width="13" height="26" rx="2"/><rect class="bar" x="723.9" y="258" width="13" height="26" rx="2"/><rect class="bar" x="738.2" y="258" width="13" height="26" rx="2"/><rect class="bar" x="752.5" y="258" width="13" height="26" rx="2"/><rect class="bar" x="766.9" y="258" width="13" height="26" rx="2"/><rect class="bar" x="781.2" y="258" width="13" height="26" rx="2"/><rect class="bar" x="795.6" y="258" width="13" height="26" rx="2"/><rect class="bar" x="809.9" y="258" width="13" height="26" rx="2"/><rect class="bar" x="824.3" y="258" width="13" height="26" rx="2"/><rect class="bar" x="838.6" y="258" width="13" height="26" rx="2"/><rect class="bara" x="853.0" y="258" width="2.6" height="26"/><text x="862" y="275" text-anchor="start" class="sm">out</text>
+<line class="axis" x1="150" y1="302" x2="855.6" y2="302"/><line class="axis" x1="150.0" y1="298" x2="150.0" y2="306"/><text x="150.0" y="320" text-anchor="middle" class="sm mono">0</text>
+<line class="axis" x1="312.6" y1="298" x2="312.6" y2="306"/><text x="312.6" y="320" text-anchor="middle" class="sm mono">5,000</text>
+<line class="axis" x1="475.3" y1="298" x2="475.3" y2="306"/><text x="475.3" y="320" text-anchor="middle" class="sm mono">10,000</text>
+<line class="axis" x1="637.9" y1="298" x2="637.9" y2="306"/><text x="637.9" y="320" text-anchor="middle" class="sm mono">15,000</text>
+<line class="axis" x1="855.6" y1="298" x2="855.6" y2="306"/><text x="855.6" y="320" text-anchor="middle" class="sm mono">21,691</text>
+</svg></div>
+<figcaption><b>What it shows:</b> both parts are drawn to scale. Shifting a gate out takes 64 cycles and computing the next gate takes 76, so the chain is always free in time. <code>h</code> is written only after all four gates have used the old <code>h</code>, so one <code>h</code> memory is enough. A recording takes 1 + 49 × 441 + 81 cycles, without the XMEM transfers. With them it is 22,355 K5 cycles.</figcaption>
+</figure>
+</section>
+</div>
+</body>
+</html>
