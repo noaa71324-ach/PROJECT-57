@@ -1,0 +1,127 @@
+Compiling Application lstm_xlr
+/data/project/tsmc65/users/achrakn/ws/my_k5_proj/sim
+User Name is achrakn , hashed to unique port number 25942
+
+PY: starting up on localhost port 25942
+PY: waiting for a simulation session connection
+PY connection from ('127.0.0.1', 36176)
+PY: received Hello from System-Verilog!
+
+PY: sending data back to the client
+k5_server.py: Detected system clock speed 100 MHz
+Currently Baudrate can be updated only in FPGA , keeping simulation default baudrate 20000000
+PY: Changing UART baudrate  to 20000000
+PY: Changing UART interface clk_div_cntr to 4 (decimal)
+Configuring TB Uart clk_div_cntr to 4
+Server in app_mode, launching lstm_xlr
+Loading app lstm_xlr for thread 0
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/lstm_xlr/build/instr_loadmem.txt
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/lstm_xlr/build/data_loadmem.txt
+Enabled thread 0
+DONE launch_app lstm_xlr, launch_type = spmt for thread 0
+
+SYMPA-LSTM keyword spotting, LSTM 64, 12 words
+
+Accelerator Enabled
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_weights_in.txt of type r , file Index is 0
+Loading lstm_weights_in.txt: 23680 bytes to xmem address 0x40000000
+Loaded 23680 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_weights_in.txt, file Index is 0
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_inputs_in.txt of type r , file Index is 0
+Loading lstm_inputs_in.txt: 12288 bytes to xmem address 0x40006000
+Loaded 12288 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_inputs_in.txt, file Index is 0
+
+ *** Weight load: 2011 K5 cycles ***
+Recording 0: class 0 (yes)
+Recording 1: class 1 (no)
+Recording 2: class 11 ((other word))
+Recording 3: class 3 (down)
+Recording 4: class 4 (left)
+Recording 5: class 5 (right)
+Recording 6: class 6 (on)
+Recording 7: class 7 (off)
+Recording 8: class 8 (stop)
+Recording 9: class 9 (go)
+Recording 10: class 10 ((silence))
+Recording 11: class 11 ((other word))
+Last recording: 21691 lstm_core cycles
+
+ *** 12 recordings: 268267 K5 effective cycles, 22355 per recording ***
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_test_out.txt of type w , file Index is 0
+Dumped 768 bytes to lstm_test_out.txt
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_test_out.txt, file Index is 0
+
+Now check the logits against Python: python3 $MY_K5_PROJ/sw/apps/lstm_xlr/check_lstm.py
+
+ pyshell: Quitting Application upon sim_finish()/bm_quit_app() message received over UART
+Thread 0 DONE quit_app detected
+No active thread
+Server is Quitting
+ok    recording 0: heard 'yes', said 'yes', 12 logits equal Python
+ok    recording 1: heard 'no', said 'no', 12 logits equal Python
+ok    recording 2: heard '(other word)', said 'up', 12 logits equal Python
+ok    recording 3: heard 'down', said 'down', 12 logits equal Python
+ok    recording 4: heard 'left', said 'left', 12 logits equal Python
+ok    recording 5: heard 'right', said 'right', 12 logits equal Python
+ok    recording 6: heard 'on', said 'on', 12 logits equal Python
+ok    recording 7: heard 'off', said 'off', 12 logits equal Python
+ok    recording 8: heard 'stop', said 'stop', 12 logits equal Python
+ok    recording 9: heard 'go', said 'go', 12 logits equal Python
+ok    recording 10: heard '(silence)', said '(silence)', 12 logits equal Python
+ok    recording 11: heard '(other word)', said '(other word)', 12 logits equal Python
+check_lstm.py: PASS - 12 of 12 recordings bit-exact with Python
+Compiling Application lstm_xlr
+/data/project/tsmc65/users/achrakn/ws/my_k5_proj/sim
+User Name is achrakn , hashed to unique port number 25942
+
+PY: starting up on localhost port 25942
+PY: waiting for a simulation session connection
+PY connection from ('127.0.0.1', 35288)
+PY: received Hello from System-Verilog!
+
+PY: sending data back to the client
+k5_server.py: Detected system clock speed 100 MHz
+Currently Baudrate can be updated only in FPGA , keeping simulation default baudrate 20000000
+PY: Changing UART baudrate  to 20000000
+PY: Changing UART interface clk_div_cntr to 4 (decimal)
+Configuring TB Uart clk_div_cntr to 4
+Server in app_mode, launching lstm_xlr
+Loading app lstm_xlr for thread 0
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/lstm_xlr/build/instr_loadmem.txt
+Loading app by sim-fast-back-door mode /data/project/tsmc65/users/achrakn/ws/my_k5_proj/sw/apps/lstm_xlr/build/data_loadmem.txt
+Enabled thread 0
+DONE launch_app lstm_xlr, launch_type = spmt for thread 0
+
+SYMPA-LSTM keyword spotting, LSTM 64, 12 words
+
+Accelerator Disabled
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_weights_in.txt of type r , file Index is 0
+Loading lstm_weights_in.txt: 23680 bytes to xmem address 0x40000000
+Loaded 23680 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_weights_in.txt, file Index is 0
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_inputs_in.txt of type r , file Index is 0
+Loading lstm_inputs_in.txt: 1024 bytes to xmem address 0x40006000
+Loaded 1024 bytes
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_inputs_in.txt, file Index is 0
+
+Running the network in software, this takes a while ...
+Recording 0: class 0 (yes)
+
+ *** 1 recordings: 8527896 K5 effective cycles, 8527896 per recording ***
+
+pyshell: Opening file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_test_out.txt of type w , file Index is 0
+Dumped 64 bytes to lstm_test_out.txt
+pyshell: Closing file /project/tsmc65/users/achrakn/ws/my_k5_proj/sim/t0/lstm_test_out.txt, file Index is 0
+
+Now check the logits against Python: python3 $MY_K5_PROJ/sw/apps/lstm_xlr/check_lstm.py
+
+ pyshell: Quitting Application upon sim_finish()/bm_quit_app() message received over UART
+Thread 0 DONE quit_app detected
+No active thread
+Server is Quitting
+ok    recording 0: heard 'yes', said 'yes', 12 logits equal Python
+check_lstm.py: PASS - 1 of 1 recordings bit-exact with Python

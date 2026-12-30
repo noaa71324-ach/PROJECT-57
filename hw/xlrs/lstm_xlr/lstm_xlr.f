@@ -1,0 +1,11 @@
+$MY_K5_XLRS/lstm_xlr/lstm_pkg.sv
+$MY_K5_XLRS/lstm_xlr/npe.sv
+$MY_K5_XLRS/lstm_xlr/weight_mem.sv
+$MY_K5_XLRS/lstm_xlr/vec_mem.sv
+$MY_K5_XLRS/lstm_xlr/requantize.sv
+$MY_K5_XLRS/lstm_xlr/sigmoid_core.sv
+$MY_K5_XLRS/lstm_xlr/afb.sv
+$MY_K5_XLRS/lstm_xlr/cell_unit.sv
+$MY_K5_XLRS/lstm_xlr/argmax.sv
+$MY_K5_XLRS/lstm_xlr/lstm_core.sv
+$MY_K5_XLRS/lstm_xlr/lstm_xlr.sv

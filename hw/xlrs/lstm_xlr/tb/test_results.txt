@@ -1,0 +1,276 @@
+SYMPA-LSTM testbench results
+Date:      2026-12-30 13:15
+Simulator: TOOL:	xrun(64)	23.09-s013
+
+==== tb_npe: PASS ====
+ok    reset acc              = 0
+ok    reset sr               = 0
+ok    T1 bias                = 10
+ok    T1 (+x)(+w)            = 16
+ok    T1 (+x)(-w)            = -112
+ok    T1 (-x)(+w)            = -16368
+ok    T1 (-x)(-w)            = -112
+ok    T1 largest product     = 16272
+ok    T1 nop                 = 16272
+ok    T2 sr = old sum        = 16272
+ok    T2 acc kept            = 16272
+ok    T2 new bias            = -300
+ok    T2 shift               = -12345
+ok    T2 mac + shift: acc    = -335
+ok    T2 mac + shift: sr     = 777
+ok    T2 mac + load: acc     = -334
+ok    T2 mac + load: sr      = -335
+ok    T3 most negative       = -1245184
+ok    T3 most positive       = 1245183
+PASS: npe - all checks passed
+
+==== tb_weight_mem: PASS ====
+ok    T1 row 5                 = ab01fe  (lane0=fe lane1=01 lane2=ab)
+ok    T2 after 1 clock (old)   = ab01fe  (lane0=fe lane1=01 lane2=ab)
+ok    T2 after 2 clocks (new)  = 007f80  (lane0=80 lane1=7f lane2=00)
+ok    T3 row 0                 = 332211  (lane0=11 lane1=22 lane2=33)
+ok    T3 row 7                 = c0ffee  (lane0=ee lane1=ff lane2=c0)
+ok    T3 row 5                 = ab01fe  (lane0=fe lane1=01 lane2=ab)
+ok    T3 row 1                 = 007f80  (lane0=80 lane1=7f lane2=00)
+ok    T4 row 1 rewritten       = 123456  (lane0=56 lane1=34 lane2=12)
+ok    T5 row 0 unchanged       = 332211  (lane0=11 lane1=22 lane2=33)
+PASS: weight_mem - all checks passed
+
+==== tb_vec_mem: PASS ====
+ok    read after fill: 64 values, latency 2
+ok    read while refilling behind: 64 values, latency 2
+ok    read the new values: 64 values, latency 2
+PASS: vec_mem - all checks passed
+
+==== tb_requantize: PASS ====
+ok    zero                       acc=0 shift=9 -> z = 0x00
+ok    just below 0.5             acc=255 shift=9 -> z = 0x00
+ok    0.5 rounds up              acc=256 shift=9 -> z = 0x01
+ok    -0.5 rounds up to 0        acc=-256 shift=9 -> z = 0x00
+ok    -0.502 -> -1               acc=-257 shift=9 -> z = 0x81
+ok    shift 8: 0.5               acc=128 shift=8 -> z = 0x01
+ok    shift 8: -0.5              acc=-128 shift=8 -> z = 0x00
+ok    shift 7: 0.5               acc=64 shift=7 -> z = 0x01
+ok    same sum, shift 9          acc=4096 shift=9 -> z = 0x08
+ok    same sum, shift 8          acc=4096 shift=8 -> z = 0x10
+ok    same sum, shift 7          acc=4096 shift=7 -> z = 0x20
+ok    127, no clamp              acc=65023 shift=9 -> z = 0x7f
+ok    128 -> clamp               acc=65280 shift=9 -> z = 0x7f
+ok    -127                       acc=-65024 shift=9 -> z = 0xff
+ok    -128 -> clamp              acc=-65281 shift=9 -> z = 0xff
+ok    largest 25-bit             acc=16777215 shift=7 -> z = 0x7f
+ok    smallest 25-bit            acc=-16777216 shift=7 -> z = 0xff
+ok    sweep shift=7: 140001 values from -70000 to 70000
+ok    sweep shift=7: 3365 values from -16777216 to 16777215
+ok    sweep shift=8: 140001 values from -70000 to 70000
+ok    sweep shift=8: 3365 values from -16777216 to 16777215
+ok    sweep shift=9: 140001 values from -70000 to 70000
+ok    sweep shift=9: 3365 values from -16777216 to 16777215
+PASS: requantize - all checks passed
+
+==== tb_sigmoid_core: PASS ====
+ok    x = 0                        x=0x00 -> y = 64 (= 0.5000)
+ok    x = 0.5                      x=0x08 -> y = 80 (= 0.6250)
+ok    x = 1.0                      x=0x10 -> y = 93 (= 0.7266)
+ok    x = -1.0                     x=0x90 -> y = 35 (= 0.2734)
+ok    x = 2.5                      x=0x28 -> y = 118 (= 0.9219)
+ok    x = 7.9375 (largest)         x=0x7f -> y = 128 (= 1.0000)
+ok    x = -7.9375                  x=0xff -> y = 0 (= 0.0000)
+ok    x = 0.625  (below 0.6875)    x=0x0a -> y = 84 (= 0.6562)
+ok    x = 0.6875 (border)          x=0x0b -> y = 85 (= 0.6641)
+ok    x = 1.4375 (below 1.5)       x=0x17 -> y = 103 (= 0.8047)
+ok    x = 1.5    (border)          x=0x18 -> y = 104 (= 0.8125)
+ok    x = 4.9375 (below 5)         x=0x4f -> y = 127 (= 0.9922)
+ok    x = 5.0    (border)          x=0x50 -> y = 128 (= 1.0000)
+ok    all 256 inputs equal the reference model
+ok    y never decreases for x = 0 .. 7.9375
+PASS: sigmoid_core - all checks passed
+
+==== tb_afb: PASS ====
+ok    reset: out_valid low
+ok    sigmoid(0)               sum=0 shift=9 tanh=0 -> 64
+ok    sigmoid(1)               sum=8192 shift=9 tanh=0 -> 93
+ok    sigmoid(-1)              sum=-8192 shift=9 tanh=0 -> 35
+ok    sigmoid, clamp high      sum=200000 shift=9 tanh=0 -> 128
+ok    sigmoid, clamp low       sum=-200000 shift=9 tanh=0 -> 0
+ok    tanh(0)                  sum=0 shift=8 tanh=1 -> 0
+ok    tanh(0.5)                sum=4096 shift=8 tanh=1 -> 58
+ok    tanh(-0.5)               sum=-4096 shift=8 tanh=1 -> -58
+ok    tanh, clamp high         sum=200000 shift=8 tanh=1 -> 128
+ok    tanh, clamp low          sum=-200000 shift=8 tanh=1 -> -128
+ok    tanh(c = 0.5)            sum=2048 shift=7 tanh=1 -> 58
+ok    gap: out_valid stays low
+ok    sweep shift=9 tanh=0: 10770 sums, one per cycle
+ok    sweep shift=8 tanh=0: 10770 sums, one per cycle
+ok    sweep shift=8 tanh=1: 10770 sums, one per cycle
+ok    sweep shift=7 tanh=1: 10770 sums, one per cycle
+PASS: afb - all checks passed
+
+==== tb_cell_unit: PASS ====
+ok    keep all of c              = 12345
+ok    forget, take g = 1         = 4096
+ok    forget, take g = -1        = -4096
+ok    half of c, rounds up       = 1
+ok    half of -1, rounds to 0    = 0
+ok    i*g rounds up              = 1
+ok    i*g = -3 -> -1             = -1
+ok    clamp high                 = 32767
+ok    clamp low                  = -32767
+ok    -32768 -> -32767           = -32767
+ok    +32768 -> +32767           = 32767
+ok    h = tanh                   = -128
+ok    h = +1.0                   = 128
+ok    h rounds                   = 0
+ok    h uses o, not i            = 0
+ok    4000 random elements, one per cycle
+PASS: cell_unit - all checks passed
+
+==== tb_argmax: PASS ====
+ok    largest in the middle    -> class 3
+ok    largest is class 11      -> class 11
+ok    largest is class 0       -> class 0
+ok    all negative             -> class 10
+ok    tie: lowest index        -> class 2
+ok    all equal                -> class 0
+ok    with gaps                -> class 10
+PASS: argmax - all checks passed
+
+==== tb_lstm_core: PASS ====
+ok    busy after reset: 0
+ok    done after reset: 0
+ok    argmax_valid together with done: 1
+ok    class: 0
+ok    cycles counted by the testbench: 21691
+ok    cycles port: 21691
+ok    argmax_valid is one pulse: 0
+ok    argmax_valid together with done: 1
+ok    class: 0
+ok    cycles counted by the testbench: 21691
+ok    cycles port: 21691
+ok    argmax_valid is one pulse: 0
+ok    sums of f checked: 6272
+ok    sums of i checked: 6272
+ok    sums of o checked: 6272
+ok    sums of g checked: 6272
+ok    f values checked: 6272
+ok    i values checked: 6272
+ok    o values checked: 6272
+ok    g values checked: 6272
+ok    c values checked: 6272
+ok    h values checked: 6272
+ok    logits checked: 24
+PASS: lstm_core, every internal value of 2 recordings equals Python
+
+==== tb_lstm_core_full: PASS ====
+ok    recording 0: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 1: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 2: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 3: 12 logits equal, class 11, label 0, 21691 cycles
+ok    recording 4: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 5: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 6: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 7: 12 logits equal, class 0, label 0, 21691 cycles
+ok    recording 8: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 9: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 10: 12 logits equal, class 0, label 1, 21691 cycles
+ok    recording 11: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 12: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 13: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 14: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 15: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 16: 12 logits equal, class 1, label 1, 21691 cycles
+ok    recording 17: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 18: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 19: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 20: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 21: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 22: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 23: 12 logits equal, class 4, label 4, 21691 cycles
+ok    recording 24: 12 logits equal, class 9, label 9, 21691 cycles
+ok    recording 25: 12 logits equal, class 9, label 9, 21691 cycles
+ok    recording 26: 12 logits equal, class 9, label 9, 21691 cycles
+ok    recording 27: 12 logits equal, class 1, label 9, 21691 cycles
+ok    recording 28: 12 logits equal, class 9, label 9, 21691 cycles
+ok    recording 29: 12 logits equal, class 9, label 9, 21691 cycles
+ok    recording 30: 12 logits equal, class 9, label 9, 21691 cycles
+ok    recording 31: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 32: 12 logits equal, class 5, label 11, 21691 cycles
+ok    recording 33: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 34: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 35: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 36: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 37: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 38: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 39: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 40: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 41: 12 logits equal, class 3, label 3, 21691 cycles
+ok    recording 42: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 43: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 44: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 45: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 46: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 47: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 48: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 49: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 50: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 51: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 52: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 53: 12 logits equal, class 7, label 7, 21691 cycles
+ok    recording 54: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 55: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 56: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 57: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 58: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 59: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 60: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 61: 12 logits equal, class 4, label 5, 21691 cycles
+ok    recording 62: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 63: 12 logits equal, class 5, label 5, 21691 cycles
+ok    recording 64: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 65: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 66: 12 logits equal, class 11, label 11, 21691 cycles
+ok    recording 67: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 68: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 69: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 70: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 71: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 72: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 73: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 74: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 75: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 76: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 77: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 78: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 79: 12 logits equal, class 8, label 8, 21691 cycles
+ok    recording 80: 12 logits equal, class 11, label 2, 21691 cycles
+ok    recording 81: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 82: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 83: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 84: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 85: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 86: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 87: 12 logits equal, class 2, label 2, 21691 cycles
+ok    recording 88: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 89: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 90: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 91: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 92: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 93: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 94: 12 logits equal, class 6, label 6, 21691 cycles
+ok    recording 95: 12 logits equal, class 10, label 10, 21691 cycles
+ok    recording 96: 12 logits equal, class 10, label 10, 21691 cycles
+ok    recording 97: 12 logits equal, class 10, label 10, 21691 cycles
+ok    recording 98: 12 logits equal, class 10, label 10, 21691 cycles
+ok    recording 99: 12 logits equal, class 10, label 10, 21691 cycles
+PASS: lstm_core_full, 100 recordings equal Python, 94 recognized correctly
+
+==== tb_lstm_xlr: PASS ====
+ok    weight load: DONE after 1019 polls
+ok    DONE cleared after it was read
+ok    recording 0: RESULT = 0, 12 logits in XMEM equal Python, CYCLES = 21691
+ok    recording 1: RESULT = 0, 12 logits in XMEM equal Python, CYCLES = 21691
+ok    recording 2: RESULT = 0, 12 logits in XMEM equal Python, CYCLES = 21691
+ok    recording 3: RESULT = 11, 12 logits in XMEM equal Python, CYCLES = 21691
+PASS: lstm_xlr, weights loaded and 4 recordings bit-exact through XMEM and registers
+
+SUMMARY: 11 of 11 testbenches passed
